@@ -79,6 +79,8 @@ func _calculate_fine_kzt(recorded_kmh: float, limit_kmh: float) -> int:
 	return fine
 
 func _process(delta: float) -> void:
+	if not GameState.game_started or GameState.paused or not GameState.in_vehicle:
+		return
 	for cam in cameras:
 		if cam["cd"] > 0.0:
 			cam["cd"] -= delta

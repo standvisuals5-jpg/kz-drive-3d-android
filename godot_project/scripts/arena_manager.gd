@@ -28,6 +28,9 @@ func start_round() -> void:
 	if player_car != null:
 		player_car.teleport_to(GameState.ARENA_CENTER + Vector3(-24.0, 0.0, 0.0))
 		player_car.yaw = PI * 0.5
+		GameState.in_vehicle = true
+		GameState.cam_yaw_offset = PI * 0.5
+		GameState.mode_changed.emit(true)
 
 	var orb_mat := StandardMaterial3D.new()
 	orb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

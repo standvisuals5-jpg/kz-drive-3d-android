@@ -133,9 +133,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v0.2.${{ github.run_number }}"
+          TAG="v0.3.${{ github.run_number }}"
           gh release create "$TAG" \
             godot_project/build/KZ-Drive-3D-debug.apk \
             --title "KZ Drive 3D — Android APK ($TAG)" \
-            --notes "Автоматическая сборка Godot 4.3 + C++17 NDK ядро для Android (arm64-v8a). Скачайте KZ-Drive-3D-debug.apk и установите на телефон." \
+            --notes "Обновление v0.3: заставка и главное меню в стиле GTA, 3 слота сохранений, настройки, старт пешком с 3D-персонажем, вход/выход из авто, поворот камеры свайпом, смартфон (GPS, Сергек, чит-коды, SMS), инвентарь, авто-цикл дня/заката/ночи и улучшенные шейдеры." \
             --latest

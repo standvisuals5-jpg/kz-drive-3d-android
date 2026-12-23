@@ -143,6 +143,8 @@ func _spawn_traffic_and_police() -> void:
 		})
 
 func _process(delta: float) -> void:
+	if GameState.paused:
+		return
 	elapsed += delta
 	for p in pedestrians:
 		var node: Node3D = p["node"]
@@ -164,14 +166,14 @@ func _process(delta: float) -> void:
 		if v["is_police"]:
 			v["light_r"].visible = blink
 			v["light_b"].visible = not blink
-			if GameState.police_active:
-				var to_player: Vector3 = GameState.car_position - node.position
+			if GameState.police_active and GameState.game_started:
+				var to_player: Vector3 = GameState.get_active_position() - node.position
 				to_player.y = 0.0
 				var dist: float = to_player.length()
 				if dist > 0.1:
 					var dir_v := to_player / dist
 					node.rotation.y = atan2(dir_v.x, dir_v.z)
-					node.position += dir_v * 20.0 * delta
+					node.position += dir_v * (16.0 + float(GameState.wanted_stars) * 3.0) * delta
 				if dist < 4.2:
 					var bribe: int = min(GameState.money_kzt, 12000)
 					GameState.spend_money(bribe)
