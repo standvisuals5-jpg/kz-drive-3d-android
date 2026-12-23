@@ -1,0 +1,141 @@
+name: Build Android APK & Native C++ Core
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cpp-native-and-ndk:
+    name: Build & Test C++17 Core + Android NDK arm64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure & Build C++17 Core (Linux)
+        run: |
+          cmake -S . -B build-linux -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux -j$(nproc)
+          ctest --test-dir build-linux --output-on-failure
+
+      - name: Cross-compile libkz_core.so for Android arm64-v8a (NDK)
+        run: |
+          NDK_PATH="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}"
+          if [ -z "$NDK_PATH" ]; then
+            echo "Android NDK not preinstalled, installing via sdkmanager..."
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.3.11579264"
+            NDK_PATH="$ANDROID_HOME/ndk/26.3.11579264"
+          fi
+          echo "Using NDK: $NDK_PATH"
+          cmake -S . -B build-android-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-android-arm64 -j$(nproc)
+          ls -lh build-android-arm64/native/kz_core/libkz_core.so
+
+      - name: Upload Android NDK Native Library
+        uses: actions/upload-artifact@v4
+        with:
+          name: libkz_core-android-arm64
+          path: build-android-arm64/native/kz_core/libkz_core.so
+
+  build-android-apk:
+    name: Export Signed Android APK (Godot 4.3)
+    needs: cpp-native-and-ndk
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.3"
+      GODOT_RELEASE: "4.3-stable"
+      EXPORT_DIR: "/home/runner/.local/share/godot/export_templates/4.3.stable"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download & Cache Godot 4.3 + Export Templates
+        id: godot_cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /opt/godot
+            /home/runner/.local/share/godot/export_templates/4.3.stable
+          key: godot-4.3-stable-android-v1
+
+      - name: Install Godot 4.3 Editor & Android Export Templates
+        if: steps.godot_cache.outputs.cache-hit != 'true'
+        run: |
+          sudo mkdir -p /opt/godot
+          sudo chmod 777 /opt/godot
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /opt/godot
+          mv /opt/godot/Godot_v${GODOT_RELEASE}_linux.x86_64 /opt/godot/godot
+          chmod +x /opt/godot/godot
+          rm /tmp/godot.zip
+
+          mkdir -p "$EXPORT_DIR"
+          curl -fsSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          unzip -q /tmp/templates.tpz -d /tmp/godot_tpl
+          mv /tmp/godot_tpl/templates/* "$EXPORT_DIR/"
+          rm -rf /tmp/templates.tpz /tmp/godot_tpl
+
+      - name: Prepare Android Debug Keystore & Godot Editor Settings
+        run: |
+          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/keystores"
+          KEYSTORE="$HOME/.local/share/godot/keystores/debug.keystore"
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey \
+            -keypass android -keystore "$KEYSTORE" -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+
+          cat <<EOF > "$HOME/.config/godot/editor_settings-4.3.tres"
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${KEYSTORE}"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "JAVA_HOME=$JAVA_HOME"
+          ls -la "$ANDROID_HOME/build-tools" || true
+
+      - name: Import Godot Project & Export Android APK
+        working-directory: godot_project
+        run: |
+          mkdir -p build
+          /opt/godot/godot --headless --path . --import --quit
+          /opt/godot/godot --headless --path . --export-debug "Android" build/KZ-Drive-3D-debug.apk
+          ls -lh build/KZ-Drive-3D-debug.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KZ-Drive-3D-Android-APK
+          path: godot_project/build/KZ-Drive-3D-debug.apk
+
+      - name: Publish APK to GitHub Release (latest)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v0.2.${{ github.run_number }}"
+          gh release create "$TAG" \
+            godot_project/build/KZ-Drive-3D-debug.apk \
+            --title "KZ Drive 3D — Android APK ($TAG)" \
+            --notes "Автоматическая сборка Godot 4.3 + C++17 NDK ядро для Android (arm64-v8a). Скачайте KZ-Drive-3D-debug.apk и установите на телефон." \
+            --latest

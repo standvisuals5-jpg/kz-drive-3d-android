@@ -1,0 +1,12 @@
+build/
+build-linux/
+build-android-arm64/
+godot_project/.godot/
+godot_project/build/
+godot_project/bin/*.so
+gdextension/godot-cpp/
+*.apk
+*.keystore
+*.o
+*.a
+.DS_Store

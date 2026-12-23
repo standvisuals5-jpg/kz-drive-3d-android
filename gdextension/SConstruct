@@ -1,0 +1,16 @@
+#!/usr/bin/env python
+import os
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["src/", "../native/kz_core/include"])
+sources = Glob("src/*.cpp") + [
+    "../native/kz_core/src/sergek_system.cpp",
+    "../native/kz_core/src/vehicle_physics.cpp",
+    "../native/kz_core/src/economy_mission.cpp",
+    "../native/kz_core/src/arena_engine.cpp",
+    "../native/kz_core/src/city_world.cpp",
+]
+lib_path = "../godot_project/bin/libkzcore.{}.{}.{}".format(
+    env["platform"], env["target"], env["arch"]
+)
+library = env.SharedLibrary(lib_path, source=sources)
+Default(library)

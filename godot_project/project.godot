@@ -1,0 +1,37 @@
+; Engine configuration file.
+; Generated for Godot 4.3-stable (Android Vulkan Mobile / GLES3 compatible)
+
+config_version=5
+
+[application]
+
+config/name="KZ Drive 3D"
+config/description="3D open-world driving & dangerous arenas game set in Kazakhstan with Sergek fines, landmarks, PC club, TRC, VIP club, NPCs, story & map."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+GameState="*res://scripts/game_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0.08, 0.12, 0.2, 1)

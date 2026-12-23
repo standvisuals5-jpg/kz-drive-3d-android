@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="65%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="35%" r="32%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="60%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <circle cx="256" cy="180" r="145" fill="url(#sun)"/>
+  <!-- Stylized Baiterek silhouette -->
+  <path d="M222 390 L244 210 L206 165 M290 390 L268 210 L306 165" stroke="#f8fafc" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <rect x="247" y="198" width="18" height="192" rx="6" fill="#e2e8f0"/>
+  <circle cx="256" cy="150" r="46" fill="#facc15" stroke="#fef9c3" stroke-width="8"/>
+  <!-- Road base -->
+  <path d="M120 420 L392 420 L440 490 L72 490 Z" fill="#1e293b"/>
+  <path d="M250 428 L262 428 L268 484 L244 484 Z" fill="#fbbf24"/>
+</svg>
