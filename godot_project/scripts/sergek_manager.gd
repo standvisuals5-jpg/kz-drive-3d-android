@@ -79,12 +79,18 @@ func _calculate_fine_kzt(recorded_kmh: float, limit_kmh: float) -> int:
 func _process(delta: float) -> void:
 	if not GameState.game_started or GameState.paused or not GameState.in_vehicle:
 		return
+	var density: float = clampf(float(GameState.settings.get("sergek_density", 1.0)), 0.0, 1.5)
+	var active_count: int = int(round(float(cameras.size()) * minf(density, 1.0)))
+	var idx: int = 0
 	for cam in cameras:
+		idx += 1
+		if idx > active_count:
+			continue
 		if float(cam["cd"]) > 0.0:
 			cam["cd"] = float(cam["cd"]) - delta
 		var dist: float = GameState.car_position.distance_to(cam["pos"])
 		var limit: float = float(cam["limit"])
 		if dist < 11.0 and float(cam["cd"]) <= 0.0 and GameState.car_speed_kmh > (limit + 10.0):
-			cam["cd"] = 4.0
+			cam["cd"] = 4.0 / maxf(density, 0.5)
 			var fine: int = _calculate_fine_kzt(GameState.car_speed_kmh, limit)
 			GameState.add_fine(fine, GameState.car_speed_kmh, limit)

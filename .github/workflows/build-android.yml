@@ -117,9 +117,18 @@ jobs:
       - name: Import Godot Project & Export Android APK
         working-directory: godot_project
         run: |
+          set -euo pipefail
           mkdir -p build
-          /opt/godot/godot --headless --path . --import --quit
-          /opt/godot/godot --headless --path . --export-debug "Android" build/KZ-Drive-3D-debug.apk
+          /opt/godot/godot --headless --path . --import --quit 2>&1 | tee build/godot_import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Compile Error|Failed to load script|Failed to create an autoload" build/godot_import.log; then
+            echo "::error::Godot headless import reported GDScript/autoload errors!"
+            exit 1
+          fi
+          /opt/godot/godot --headless --path . --export-debug "Android" build/KZ-Drive-3D-debug.apk 2>&1 | tee build/godot_export.log
+          if grep -E "SCRIPT ERROR|Parse Error|Compile Error|Failed to load script|Failed to create an autoload" build/godot_export.log; then
+            echo "::error::Godot Android export reported GDScript/autoload errors!"
+            exit 1
+          fi
           ls -lh build/KZ-Drive-3D-debug.apk
 
       - name: Upload Android APK Artifact

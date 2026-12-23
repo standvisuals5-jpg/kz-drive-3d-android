@@ -121,6 +121,73 @@ func _show_app(app_name: String) -> void:
 		_add_app_tile(grid, "Авто/Аренда", "car", Color(0.12, 0.42, 0.58), func(): _show_app("taxi"))
 		_add_app_tile(grid, "Камера", "camera", Color(0.32, 0.36, 0.48), func(): _take_quick_photo())
 		_add_app_tile(grid, "Сохранить", "save", Color(0.66, 0.46, 0.10), func(): GameState.save_game(GameState.current_save_slot))
+		var m_btn := Button.new()
+		m_btn.text = "Миссии KZ (%d/%d)" % [GameState.completed_missions.size(), GameState.kz_missions.size()]
+		m_btn.custom_minimum_size = Vector2(0, 42)
+		UITheme.style_btn(m_btn, Color(0.72, 0.42, 0.08), Color(0.90, 0.56, 0.12), Color(1.0, 0.84, 0.30), Color.WHITE, 12, 13)
+		m_btn.pressed.connect(func():
+			GameState.sfx_requested.emit("click")
+			_show_app("missions")
+		)
+		screen_container.add_child(m_btn)
+
+	elif app_name == "missions":
+		_screen_header("МИССИИ KZ (%d/%d)" % [GameState.completed_missions.size(), GameState.kz_missions.size()])
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_theme_constant_override("separation", 6)
+		for m in GameState.kz_missions:
+			var mid: String = str(m.get("id", ""))
+			var is_done: bool = mid in GameState.completed_missions
+			var is_act: bool = (mid == GameState.active_mission_id)
+			var card := PanelContainer.new()
+			var bg: Color = Color(0.08, 0.24, 0.16, 0.94) if is_done else (Color(0.24, 0.18, 0.08, 0.96) if is_act else Color(0.09, 0.13, 0.21, 0.94))
+			var bd: Color = Color(0.32, 0.96, 0.56) if is_done else (Color(1.0, 0.82, 0.24) if is_act else Color(1, 1, 1, 0.14))
+			card.add_theme_stylebox_override("panel", UITheme.panel(bg, bd, 10, 1, 8, 6))
+			var mvb := VBoxContainer.new()
+			mvb.add_theme_constant_override("separation", 3)
+			var t_lbl := Label.new()
+			t_lbl.text = "%s%d. %s" % ["✓ " if is_done else "", int(m.get("chapter", 1)), str(m.get("title_ru", ""))]
+			t_lbl.add_theme_font_size_override("font_size", 12)
+			t_lbl.add_theme_color_override("font_color", Color(0.42, 0.98, 0.64) if is_done else Color(1.0, 0.88, 0.36))
+			var meta_lbl := Label.new()
+			meta_lbl.text = "%s • %s • +%s ₸" % [str(m.get("region_ru", "")), str(m.get("category", "")).to_upper(), GameState.fmt_kzt(int(m.get("reward_kzt", 0)))]
+			meta_lbl.add_theme_font_size_override("font_size", 10)
+			meta_lbl.add_theme_color_override("font_color", Color(0.68, 0.86, 1.0))
+			var d_lbl := Label.new()
+			d_lbl.text = str(m.get("desc_ru", ""))
+			d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			d_lbl.add_theme_font_size_override("font_size", 10)
+			mvb.add_child(t_lbl); mvb.add_child(meta_lbl); mvb.add_child(d_lbl)
+			if not is_done:
+				var hb := HBoxContainer.new()
+				hb.add_theme_constant_override("separation", 6)
+				var go_b := Button.new()
+				go_b.text = "GPS"
+				go_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				UITheme.style_btn(go_b, Color(0.10, 0.42, 0.72), Color(0.18, 0.56, 0.88), Color(0.38, 0.86, 1.0), Color.WHITE, 8, 11)
+				go_b.pressed.connect(func():
+					GameState.start_kz_mission(mid)
+					visible = false
+				)
+				hb.add_child(go_b)
+				if is_act:
+					var ok_b := Button.new()
+					ok_b.text = "Выполнить"
+					ok_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					UITheme.style_btn(ok_b, Color(0.14, 0.56, 0.34), Color(0.22, 0.72, 0.44), Color(0.40, 0.98, 0.62), Color.WHITE, 8, 11)
+					ok_b.pressed.connect(func():
+						GameState.complete_kz_mission(mid)
+						_show_app("missions")
+					)
+					hb.add_child(ok_b)
+				mvb.add_child(hb)
+			card.add_child(mvb)
+			vb.add_child(card)
+		scroll.add_child(vb)
+		screen_container.add_child(scroll)
 
 	elif app_name == "gps":
 		_screen_header("НАВИГАТОР 2ГИС KZ")

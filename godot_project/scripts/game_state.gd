@@ -24,6 +24,13 @@ const POLICE_THRESHOLD_KZT: int = 40000
 const ARENA_CENTER: Vector3 = Vector3(165.0, 0.0, 145.0)
 const ARENA_RADIUS: float = 46.0
 const ROAD_COORDS: Array[float] = [-120.0, -60.0, 0.0, 60.0, 120.0]
+const _AC_SECRET: String = "KZ_DRIVE_3D_AC_V1_9F4C7A"
+
+# Anti-cheat integrity state
+var _ac_salt: int = 0x5A3C9E21
+var _shadow_money: int = 0
+var anticheat_strikes: int = 0
+var teleport_grace: float = 0.0
 
 # Game flow
 var game_started: bool = false
@@ -157,15 +164,45 @@ signal quests_changed()
 signal hud_layout_changed()
 signal anticheat_triggered(reason: String)
 
+# Kazakhstan 28-mission catalog state
+var kz_missions: Array[Dictionary] = []
+var active_mission_id: String = "kz_01"
+var completed_missions: Array[String] = []
+signal kz_missions_changed()
+
 # Settings (persisted)
 var settings: Dictionary = {
-	"graphics_quality": 2, # 0=Low, 1=Medium, 2=High
-	"camera_sens": 1.0,
+	"graphics_quality": 2, # 0=Low, 1=Medium, 2=High, 3=Ultra
+	"render_scale": 1.0,
+	"msaa_level": 1, # 0=Off, 1=2x, 2=4x
+	"shadow_quality": 2, # 0=Off, 1=Low, 2=High, 3=Ultra
+	"draw_distance": 260.0,
+	"fps_cap": 60, # 30 / 60 / 120 / 0=Unlimited
+	"weather_mode": 0, # 0=Auto, 1=Clear, 2=SteppeDust, 3=Rain, 4=Sunset, 5=Night
+	"fog_enabled": true,
+	"bloom_enabled": true,
+	"hd_textures_enabled": true,
 	"sound_volume": 0.8,
+	"music_volume": 0.65,
+	"sfx_volume": 0.85,
+	"ambient_volume": 0.70,
+	"engine_volume": 0.75,
+	"camera_sens": 1.0,
 	"fov": 66.0,
 	"invert_y": false,
 	"auto_center_cam": true,
+	"control_scheme": 0, # 0=Buttons, 1=Joystick, 2=Tilt
+	"steering_assist": true,
 	"traffic_enabled": true,
+	"traffic_density": 1.0,
+	"sergek_density": 1.0,
+	"cycle_speed_mult": 1.0,
+	"language": "ru", # "ru" | "kk" | "en"
+	"speed_units": "kmh", # "kmh" | "mph"
+	"show_minimap": true,
+	"show_fps": false,
+	"show_speedometer": true,
+	"hud_opacity": 0.92,
 	"hud_offsets": {}, # control_id -> {"x": float, "y": float}
 }
 
@@ -220,8 +257,114 @@ var missions: Array[Dictionary] = [
 ]
 
 func _ready() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var salt: int = int(rng.randi())
+	_ac_salt = salt if salt != 0 else 0x5A3C9E21
+	_sync_shadow()
 	_init_defaults()
+	_load_kz_missions()
 	load_settings()
+
+func _load_kz_missions() -> void:
+	kz_missions.clear()
+	var path: String = "res://data/missions_kz.json"
+	if FileAccess.file_exists(path):
+		var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+		if f != null:
+			var parsed = JSON.parse_string(f.get_as_text())
+			if typeof(parsed) == TYPE_DICTIONARY and parsed.has("missions"):
+				for m in parsed["missions"]:
+					if typeof(m) == TYPE_DICTIONARY:
+						kz_missions.append(m)
+	if kz_missions.is_empty():
+		for i in range(missions.size()):
+			var sm: Dictionary = missions[i]
+			kz_missions.append({
+				"id": "kz_%02d" % (i + 1),
+				"chapter": i + 1,
+				"title_ru": str(sm["title"]),
+				"title_kk": str(sm["title"]),
+				"title_en": str(sm["title"]),
+				"region_ru": "г. Астана",
+				"category": "story",
+				"difficulty": 1,
+				"reward_kzt": 15000 + i * 5000,
+				"distance_km": 2.5,
+				"poi": str(sm["poi"]),
+				"desc_ru": str(sm["desc"]),
+			})
+	if active_mission_id == "" and kz_missions.size() > 0:
+		active_mission_id = str(kz_missions[0]["id"])
+	kz_missions_changed.emit()
+
+func get_kz_mission_by_id(mid: String) -> Dictionary:
+	for m in kz_missions:
+		if str(m.get("id", "")) == mid:
+			return m
+	return kz_missions[0] if not kz_missions.is_empty() else {}
+
+func start_kz_mission(mid: String) -> void:
+	var m: Dictionary = get_kz_mission_by_id(mid)
+	if m.is_empty():
+		return
+	active_mission_id = mid
+	var target_poi: String = str(m.get("poi", "baiterek"))
+	set_gps(target_poi)
+	add_sms("МИССИЯ • " + str(m.get("region_ru", "KZ")), "%s — награда %s ₸. %s" % [str(m.get("title_ru", "")), fmt_kzt(int(m.get("reward_kzt", 0))), str(m.get("desc_ru", ""))])
+	toast_requested.emit("Миссия активна: %s" % str(m.get("title_ru", "")), Color(1.0, 0.84, 0.24))
+	kz_missions_changed.emit()
+
+func complete_kz_mission(mid: String) -> void:
+	if mid in completed_missions:
+		toast_requested.emit("Миссия уже выполнена!", Color(0.65, 0.85, 1.0))
+		return
+	var m: Dictionary = get_kz_mission_by_id(mid)
+	if m.is_empty():
+		return
+	completed_missions.append(mid)
+	var reward: int = int(m.get("reward_kzt", 15000))
+	add_money(reward)
+	sfx_requested.emit("powerup")
+	toast_requested.emit("Миссия «%s» выполнена! +%s ₸" % [str(m.get("title_ru", "")), fmt_kzt(reward)], Color(0.32, 0.96, 0.58))
+	add_sms("НАГРАДА KZ", "Вы завершили миссию «%s» (%s). Зачислено %s ₸." % [str(m.get("title_ru", "")), str(m.get("region_ru", "")), fmt_kzt(reward)])
+	# Select next unfinished mission automatically
+	for nm in kz_missions:
+		if not (str(nm["id"]) in completed_missions):
+			active_mission_id = str(nm["id"])
+			break
+	kz_missions_changed.emit()
+	save_game(current_save_slot, true)
+
+func get_hd_pack_status() -> Dictionary:
+	var hd_dir: bool = DirAccess.dir_exists_absolute("res://assets/hd") or DirAccess.dir_exists_absolute("user://hd_assets")
+	var manifest_ok: bool = FileAccess.file_exists("res://data/asset_manifest.json")
+	var total_mb: float = 0.0
+	var count: int = 0
+	if manifest_ok:
+		var f: FileAccess = FileAccess.open("res://data/asset_manifest.json", FileAccess.READ)
+		if f != null:
+			var parsed = JSON.parse_string(f.get_as_text())
+			if typeof(parsed) == TYPE_DICTIONARY:
+				total_mb = float(parsed.get("total_hd_bytes", 0)) / (1024.0 * 1024.0)
+				count = int(parsed.get("total_files", 0))
+	return {"installed": hd_dir, "manifest_ok": manifest_ok, "total_mb": total_mb, "file_count": count}
+
+func _sync_shadow() -> void:
+	_shadow_money = money_kzt ^ _ac_salt
+
+func grant_teleport_grace(seconds: float = 2.0) -> void:
+	teleport_grace = maxf(teleport_grace, seconds)
+
+func verify_money_integrity() -> bool:
+	if (_shadow_money ^ _ac_salt) != money_kzt:
+		anticheat_strikes += 1
+		money_kzt = _shadow_money ^ _ac_salt
+		money_changed.emit(money_kzt)
+		anticheat_triggered.emit("money_tamper")
+		toast_requested.emit("Античит: обнаружено изменение баланса!", Color(1.0, 0.25, 0.30))
+		return false
+	return true
 
 func _init_defaults() -> void:
 	inventory = [
@@ -240,9 +383,12 @@ func _init_defaults() -> void:
 
 func _process(delta: float) -> void:
 	if game_started and not paused:
-		day_progress = fmod(day_progress + cycle_speed * delta, 1.0)
+		var mult: float = float(settings.get("cycle_speed_mult", 1.0))
+		day_progress = fmod(day_progress + cycle_speed * mult * delta, 1.0)
 	if cam_user_timer > 0.0:
 		cam_user_timer = max(0.0, cam_user_timer - delta)
+	if teleport_grace > 0.0:
+		teleport_grace = maxf(0.0, teleport_grace - delta)
 
 func get_active_position() -> Vector3:
 	return car_position if in_vehicle else player_position
@@ -304,6 +450,7 @@ func get_time_period_label() -> String:
 
 func add_money(amount: int) -> void:
 	money_kzt += amount
+	_sync_shadow()
 	money_changed.emit(money_kzt)
 	if amount > 0:
 		sfx_requested.emit("cash")
@@ -314,6 +461,7 @@ func spend_money(amount: int) -> bool:
 		sfx_requested.emit("error")
 		return false
 	money_kzt -= amount
+	_sync_shadow()
 	money_changed.emit(money_kzt)
 	sfx_requested.emit("cash")
 	return true
@@ -658,6 +806,7 @@ func apply_cheat(raw_code: String) -> String:
 			_update_wanted_stars()
 			return "Чит активен: погоня полиции включена!"
 		"ARENA":
+			grant_teleport_grace(2.0)
 			if has_any_car():
 				car_summon_requested.emit(Vector3(128, 0, 120))
 			player_position = Vector3(124, 0, 120)
@@ -722,6 +871,8 @@ func start_new_game(slot: int = 0) -> void:
 	neon_color_idx = 0
 	day_progress = 0.31
 	mission_index = 0
+	active_mission_id = "kz_01"
+	completed_missions.clear()
 	gps_target_id = "baiterek"
 	gps_has_custom = false
 	arena_active = false
@@ -780,6 +931,7 @@ func _compute_save_sig(d: Dictionary) -> String:
 
 func save_game(slot: int, silent: bool = false) -> void:
 	current_save_slot = slot
+	verify_money_integrity()
 	var dt: Dictionary = Time.get_datetime_dict_from_system()
 	var data: Dictionary = {
 		"saved_at": "%02d.%02d %02d:%02d" % [int(dt["day"]), int(dt["month"]), int(dt["hour"]), int(dt["minute"])],
@@ -828,6 +980,7 @@ func load_game(slot: int) -> bool:
 		return false
 	if d.has("_sig") and str(d["_sig"]) != _compute_save_sig(d):
 		anticheat_strikes += 1
+		anticheat_triggered.emit("save_tamper")
 		toast_requested.emit("Античит: сохранение повреждено или изменено!", Color(1.0, 0.25, 0.30))
 		return false
 	current_save_slot = slot
@@ -869,6 +1022,12 @@ func load_game(slot: int) -> bool:
 		for item in d["inventory"]:
 			if typeof(item) == TYPE_DICTIONARY:
 				inventory.append(item)
+	active_mission_id = str(d.get("active_mission_id", "kz_01"))
+	completed_missions.clear()
+	if d.has("completed_missions") and typeof(d["completed_missions"]) == TYPE_ARRAY:
+		for mid in d["completed_missions"]:
+			completed_missions.append(str(mid))
+	kz_missions_changed.emit()
 	_update_wanted_stars()
 	game_started = true
 	paused = false

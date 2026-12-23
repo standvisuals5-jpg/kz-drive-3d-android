@@ -4,9 +4,12 @@ build-android-arm64/
 godot_project/.godot/
 godot_project/build/
 godot_project/bin/*.so
+godot_project/assets/hd/
+build_hd_assets/
 gdextension/godot-cpp/
 *.apk
 *.keystore
+*.tar.gz
 *.o
 *.a
 .DS_Store

@@ -22,6 +22,8 @@ var player_car: Node3D
 var player_char: Node3D
 var arena_manager: Node3D
 var audio_mgr: Node
+var train_node: Node3D
+var radar_dish_node: Node3D
 var elapsed: float = 0.0
 
 func _ready() -> void:
@@ -118,11 +120,33 @@ func _setup_environment() -> void:
 
 func _apply_graphics_settings() -> void:
 	var q: int = int(GameState.settings.get("graphics_quality", 2))
-	sun_light.shadow_enabled = (q >= 1)
-	sun_light.directional_shadow_max_distance = 140.0 if q == 2 else 85.0
-	world_env.environment.glow_enabled = (q >= 1)
-	world_env.environment.fog_enabled = (q >= 1)
-	sky_mat.set_shader_parameter("cloud_density", 0.56 if q == 2 else (0.34 if q == 1 else 0.0))
+	var shadow_q: int = int(GameState.settings.get("shadow_quality", q))
+	var msaa_q: int = int(GameState.settings.get("msaa_level", 1 if q >= 2 else 0))
+	var r_scale: float = clampf(float(GameState.settings.get("render_scale", 1.0)), 0.6, 1.0)
+	var fps_cap: int = int(GameState.settings.get("fps_cap", 60))
+	var draw_dist: float = clampf(float(GameState.settings.get("draw_distance", 240.0)), 100.0, 500.0)
+	var bloom_on: bool = bool(GameState.settings.get("bloom_enabled", q >= 1))
+	var fog_on: bool = bool(GameState.settings.get("fog_enabled", q >= 1))
+
+	sun_light.shadow_enabled = (shadow_q >= 1)
+	sun_light.directional_shadow_max_distance = 200.0 if shadow_q >= 3 else (145.0 if shadow_q == 2 else 85.0)
+	world_env.environment.glow_enabled = bloom_on
+	world_env.environment.fog_enabled = fog_on
+	world_env.environment.fog_aerial_perspective = clampf(0.25 + (draw_dist - 100.0) / 800.0, 0.2, 0.6)
+	sky_mat.set_shader_parameter("cloud_density", 0.68 if q >= 3 else (0.56 if q == 2 else (0.34 if q == 1 else 0.0)))
+
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = r_scale
+		match msaa_q:
+			0: vp.msaa_3d = Viewport.MSAA_DISABLED
+			1: vp.msaa_3d = Viewport.MSAA_2X
+			_: vp.msaa_3d = Viewport.MSAA_4X
+		var cam: Camera3D = vp.get_camera_3d()
+		if cam != null:
+			cam.far = maxf(650.0, draw_dist * 2.2)
+
+	Engine.max_fps = fps_cap
 	for l in lamp_lights:
 		l.visible = (q >= 1) and GameState.is_night_time()
 
@@ -132,9 +156,23 @@ func _process(delta: float) -> void:
 	_update_gps_beacon()
 	for i in range(flag_meshes.size()):
 		flag_meshes[i].rotation.y = sin(elapsed * 2.8 + float(i) * 1.4) * 0.22
+	if is_instance_valid(train_node):
+		train_node.position.x += delta * 26.0
+		if train_node.position.x > 250.0:
+			train_node.position.x = -250.0
+	if is_instance_valid(radar_dish_node):
+		radar_dish_node.rotation.y += delta * 0.9
 
 func _update_dynamic_day_night() -> void:
+	var weather_mode: int = int(GameState.settings.get("weather_mode", 0))
+	# 0=Auto, 1=Clear Day, 2=Steppe Dust, 3=Rain/Overcast, 4=Sunset, 5=Night
 	var t: float = GameState.day_progress
+	if weather_mode == 1:
+		t = 0.48
+	elif weather_mode == 4:
+		t = 0.74
+	elif weather_mode == 5:
+		t = 0.04
 	var sun_elev: float = sin((t - 0.25) * TAU) # -1 midnight, +1 noon
 	var sun_ang_x: float = clamp(-sun_elev * 68.0, -76.0, 18.0)
 	sun_light.rotation_degrees = Vector3(sun_ang_x, t * 360.0 + 38.0, 0.0)
@@ -148,6 +186,17 @@ func _update_dynamic_day_night() -> void:
 	var sky_top: Color = Color(0.04, 0.07, 0.18).lerp(Color(0.06, 0.34, 0.78), day_f).lerp(Color(0.20, 0.11, 0.36), sunset_f * 0.62)
 	var sky_hor: Color = Color(0.11, 0.16, 0.34).lerp(Color(0.70, 0.87, 0.99), day_f).lerp(Color(0.99, 0.48, 0.20), sunset_f * 0.85)
 	var sun_col: Color = Color(0.64, 0.76, 1.0).lerp(Color(1.0, 0.96, 0.86), day_f).lerp(Color(1.0, 0.58, 0.26), sunset_f * 0.85)
+	var extra_fog: float = 0.0
+
+	if weather_mode == 2: # Steppe golden dust
+		sky_hor = sky_hor.lerp(Color(0.84, 0.66, 0.38), 0.72)
+		sky_top = sky_top.lerp(Color(0.58, 0.46, 0.28), 0.45)
+		extra_fog = 0.0042
+	elif weather_mode == 3: # Almaty rain / overcast
+		sky_hor = sky_hor.lerp(Color(0.42, 0.48, 0.56), 0.78)
+		sky_top = sky_top.lerp(Color(0.24, 0.29, 0.38), 0.72)
+		day_f *= 0.58
+		extra_fog = 0.0032
 
 	sky_mat.set_shader_parameter("sky_top_color", sky_top)
 	sky_mat.set_shader_parameter("sky_horizon_color", sky_hor)
@@ -162,7 +211,7 @@ func _update_dynamic_day_night() -> void:
 	env.ambient_light_energy = lerp(0.82, 0.76, day_f)
 	env.tonemap_exposure = lerp(1.18, 1.05, day_f)
 	env.fog_light_color = sky_hor
-	env.fog_density = lerp(0.0014, 0.0022, sunset_f * 0.5 + night_f * 0.3)
+	env.fog_density = lerp(0.0014, 0.0022, sunset_f * 0.5 + night_f * 0.3) + extra_fog
 
 	var win_em: float = lerp(0.22, 1.85, night_f + sunset_f * 0.48)
 	for gm in glass_mats:
@@ -545,6 +594,154 @@ func _build_landmarks() -> void:
 			_add_box(Vector3(wx, 10.5, wz), Vector3(1.1, 13.0, 1.1), Color(0.30, 0.34, 0.42))
 			_add_box(Vector3(wx, 17.5, wz), Vector3(3.2, 1.6, 1.6), Color.WHITE, false, false, _neon_mat(Color(1.0, 0.65, 0.22)))
 	_add_sign(Vector3(165, 16.0, 100.0), "АРЕНА ДАЛА", Color(1.0, 0.58, 0.20), PI, 68, 0.06)
+
+func _build_kazakhstan_infrastructure() -> void:
+	# Shared materials for mobile performance
+	var steel_mat := StandardMaterial3D.new()
+	steel_mat.albedo_color = Color(0.55, 0.60, 0.66)
+	steel_mat.metallic = 0.72; steel_mat.roughness = 0.38
+	var blue_sign := StandardMaterial3D.new()
+	blue_sign.albedo_color = Color(0.06, 0.36, 0.72)
+	blue_sign.roughness = 0.45
+	var green_mat := StandardMaterial3D.new()
+	green_mat.albedo_color = Color(0.10, 0.58, 0.38)
+	green_mat.roughness = 0.42
+	var rail_bed := StandardMaterial3D.new()
+	rail_bed.albedo_color = Color(0.32, 0.29, 0.26)
+	rail_bed.roughness = 0.94
+	var sleeper_mat := StandardMaterial3D.new()
+	sleeper_mat.albedo_color = Color(0.24, 0.17, 0.12)
+	var canyon_mat := StandardMaterial3D.new()
+	canyon_mat.albedo_color = Color(0.72, 0.36, 0.20)
+	canyon_mat.roughness = 0.90
+	var concrete_mat := StandardMaterial3D.new()
+	concrete_mat.albedo_color = Color(0.78, 0.80, 0.84)
+	concrete_mat.roughness = 0.72
+
+	# 1. National Highway Gantries (KAZ01 / KAZ02 / KAZ08 / WE-WC) & Extension Roads
+	var hwy_mat := StandardMaterial3D.new()
+	hwy_mat.albedo_color = Color(0.14, 0.16, 0.20)
+	hwy_mat.roughness = 0.76
+	_add_box(Vector3(0, 0.044, -225), Vector3(18, 0.08, 76), Color.WHITE, false, false, hwy_mat)
+	_add_box(Vector3(-225, 0.044, 0), Vector3(76, 0.08, 18), Color.WHITE, false, false, hwy_mat)
+	_add_box(Vector3(225, 0.044, 0), Vector3(76, 0.08, 18), Color.WHITE, false, false, hwy_mat)
+	_add_box(Vector3(0, 0.044, 225), Vector3(18, 0.08, 76), Color.WHITE, false, false, hwy_mat)
+
+	var gantries: Array[Dictionary] = [
+		{"pos": Vector3(0, 0, -198), "rot": 0.0, "label": "KAZ02  АСТАНА ← → КОКШЕТАУ (M36)"},
+		{"pos": Vector3(0, 0, 198), "rot": PI, "label": "KAZ01  АСТАНА – КАРАГАНДА – АЛМАТЫ"},
+		{"pos": Vector3(-198, 0, 0), "rot": PI * 0.5, "label": "KAZ06  АКТОБЕ • УРАЛЬСК • АТЫРАУ"},
+		{"pos": Vector3(198, 0, 0), "rot": -PI * 0.5, "label": "WE–WC  ШЫМКЕНТ • ТАРАЗ • ХОРГОС"},
+	]
+	for g in gantries:
+		var gp: Vector3 = g["pos"]
+		var rot: float = float(g["rot"])
+		var basis := Basis(Vector3.UP, rot)
+		var left_p: Vector3 = gp + basis * Vector3(-10.5, 4.8, 0)
+		var right_p: Vector3 = gp + basis * Vector3(10.5, 4.8, 0)
+		_add_box(left_p, Vector3(0.65, 9.6, 0.65), Color.WHITE, false, true, steel_mat)
+		_add_box(right_p, Vector3(0.65, 9.6, 0.65), Color.WHITE, false, true, steel_mat)
+		var bar := _add_box(gp + Vector3(0, 9.0, 0), Vector3(22.0, 0.65, 0.65), Color.WHITE, false, false, steel_mat)
+		bar.rotation.y = rot
+		var board := _add_box(gp + Vector3(0, 9.2, 0), Vector3(15.6, 2.3, 0.25), Color.WHITE, false, false, blue_sign)
+		board.rotation.y = rot
+		var sign_off: Vector3 = basis * Vector3(0, 9.2, 0.28)
+		_add_sign(gp + sign_off, str(g["label"]), Color(0.98, 0.99, 1.0), rot, 36, 0.036)
+
+	# 2. Turksib / Trans-Kazakhstan Railway Corridor & Moving Train Prop (Z = -194)
+	_add_box(Vector3(0, 0.06, -194), Vector3(540, 0.14, 7.6), Color.WHITE, false, false, rail_bed)
+	for rz in [-195.2, -192.8]:
+		_add_box(Vector3(0, 0.24, rz), Vector3(540, 0.16, 0.18), Color.WHITE, false, false, steel_mat)
+	var sl_xf: Array[Transform3D] = []
+	for sx in range(-250, 251, 3):
+		sl_xf.append(Transform3D(Basis(), Vector3(float(sx), 0.16, -194.0)))
+	var sl_mesh := BoxMesh.new(); sl_mesh.size = Vector3(0.45, 0.10, 4.2)
+	_add_multimesh(sl_mesh, sleeper_mat, sl_xf)
+
+	# Stylized Talgo/KZ passenger train cruising along north corridor
+	train_node = Node3D.new()
+	train_node.position = Vector3(-120.0, 0.0, -194.0)
+	add_child(train_node)
+	var loco_mat := StandardMaterial3D.new()
+	loco_mat.albedo_color = Color(0.06, 0.44, 0.78); loco_mat.metallic = 0.45; loco_mat.roughness = 0.28
+	var car_mat := StandardMaterial3D.new()
+	car_mat.albedo_color = Color(0.88, 0.91, 0.95); car_mat.roughness = 0.32
+	for c_idx in range(5):
+		var c_mesh := MeshInstance3D.new()
+		var cb := BoxMesh.new(); cb.size = Vector3(13.2 if c_idx == 0 else 12.6, 3.6, 2.8)
+		c_mesh.mesh = cb
+		c_mesh.material_override = loco_mat if c_idx == 0 else car_mat
+		c_mesh.position = Vector3(-float(c_idx) * 14.2, 2.1, 0.0)
+		train_node.add_child(c_mesh)
+		var stripe := MeshInstance3D.new()
+		var sb := BoxMesh.new(); sb.size = Vector3(12.2, 0.48, 2.88)
+		stripe.mesh = sb
+		stripe.material_override = _neon_mat(Color(1.0, 0.80, 0.18), 1.1)
+		stripe.position = Vector3(-float(c_idx) * 14.2, 2.9, 0.0)
+		train_node.add_child(stripe)
+
+	# 3. Stylized Fuel & Service Stations (QAZAQ FUEL — original non-trademarked branding)
+	var fuel_locs: Array[Vector3] = [
+		Vector3(-60, 0, -95), Vector3(60, 0, -95), Vector3(-135, 0, 60), Vector3(125, 0, -90)
+	]
+	for fl in fuel_locs:
+		_add_box(fl + Vector3(0, 4.9, 0), Vector3(14.5, 0.85, 8.2), Color.WHITE, false, false, green_mat, true)
+		_add_box(fl + Vector3(0, 5.4, 0), Vector3(14.8, 0.25, 8.5), Color.WHITE, false, false, _neon_mat(Color(0.24, 0.96, 0.62), 1.3))
+		for px in [-5.8, 5.8]:
+			_add_box(fl + Vector3(px, 2.4, 0), Vector3(0.7, 4.8, 0.7), Color.WHITE, false, true, concrete_mat)
+		for bx in [-2.6, 2.6]:
+			_add_box(fl + Vector3(bx, 1.1, 0), Vector3(1.1, 2.2, 0.7), Color(0.92, 0.94, 0.96))
+		_add_sign(fl + Vector3(0, 6.4, 4.2), "АЗС • QAZAQ FUEL", Color(0.32, 1.0, 0.66), 0.0, 38, 0.036)
+
+	# 4. City Bus Stops ("AYALDAMA") along main boulevards
+	var stop_pos: Array[Vector3] = [
+		Vector3(-60, 0, 30), Vector3(60, 0, 30), Vector3(0, 0, 90), Vector3(0, 0, -90), Vector3(-60, 0, -30)
+	]
+	for sp in stop_pos:
+		_add_box(sp + Vector3(10.2, 2.6, 0), Vector3(2.8, 0.22, 6.2), Color.WHITE, false, false, blue_sign)
+		_add_box(sp + Vector3(11.3, 1.3, 0), Vector3(0.18, 2.5, 5.8), Color(0.18, 0.24, 0.34))
+		_add_sign(sp + Vector3(10.2, 3.3, 0), "AYALDAMA", Color(0.95, 0.98, 1.0), -PI * 0.5, 28, 0.03)
+
+	# 5. Regional Airport Silhouette (Control Tower + Rotating Radar + Hangar + Runway)
+	var ap_base := Vector3(-265, 0, -145)
+	_add_box(ap_base + Vector3(0, 0.08, 0), Vector3(120, 0.16, 18), Color(0.12, 0.14, 0.18))
+	for rx in range(-50, 51, 16):
+		_add_box(ap_base + Vector3(float(rx), 0.18, 0), Vector3(7.0, 0.04, 0.8), Color(0.95, 0.96, 0.98))
+	_add_box(ap_base + Vector3(-28, 11.5, -24), Vector3(5.2, 23.0, 5.2), Color.WHITE, false, true, concrete_mat)
+	_add_box(ap_base + Vector3(-28, 24.5, -24), Vector3(8.2, 3.4, 8.2), Color(0.16, 0.52, 0.82))
+	_add_box(ap_base + Vector3(18, 6.5, -26), Vector3(34.0, 13.0, 22.0), Color(0.68, 0.74, 0.82), false, true)
+	radar_dish_node = Node3D.new()
+	radar_dish_node.position = ap_base + Vector3(-28, 28.0, -24)
+	add_child(radar_dish_node)
+	var dish := MeshInstance3D.new()
+	var db := BoxMesh.new(); db.size = Vector3(6.4, 0.9, 0.6)
+	dish.mesh = db; dish.material_override = _neon_mat(Color(1.0, 0.56, 0.18), 1.6)
+	radar_dish_node.add_child(dish)
+	_add_sign(ap_base + Vector3(18, 15.2, -14.5), "NQZ • МЕЖДУНАРОДНЫЙ АЭРОПОРТ", Color(0.45, 0.92, 1.0), 0.0, 44, 0.055)
+
+	# 6. Power Transmission Pylons running across outer Steppe
+	var pylon_xf: Array[Transform3D] = []
+	for px in range(-280, 281, 70):
+		pylon_xf.append(Transform3D(Basis(), Vector3(float(px), 11.0, -240.0)))
+	var py_mesh := CylinderMesh.new(); py_mesh.top_radius = 0.25; py_mesh.bottom_radius = 1.6; py_mesh.height = 22.0; py_mesh.radial_segments = 4
+	_add_multimesh(py_mesh, steel_mat, pylon_xf)
+
+	# 7. Distant Iconic Kazakhstan Vistas (Charyn Red Cliffs & Baikonur Rocket Silhouette)
+	var charyn_pos := Vector3(268, 0, -185)
+	for i in range(6):
+		var ch_h: float = 18.0 + float((i * 11) % 22)
+		_add_box(charyn_pos + Vector3(float(i) * 14.0 - 30.0, ch_h * 0.5, float((i % 2) * 10)), Vector3(13.0, ch_h, 12.0), Color.WHITE, false, false, canyon_mat)
+	_add_sign(charyn_pos + Vector3(0, 32, 0), "ЧАРЫНСКИЙ КАНЬОН", Color(1.0, 0.68, 0.36), -PI * 0.75, 48, 0.08)
+
+	# Baikonur launchpad rocket silhouette on southwest horizon
+	var bk_pos := Vector3(-255, 0, 205)
+	_add_box(bk_pos + Vector3(0, 2.0, 0), Vector3(18, 4, 18), Color.WHITE, false, false, concrete_mat)
+	var rocket := MeshInstance3D.new()
+	var rm := CylinderMesh.new(); rm.top_radius = 0.6; rm.bottom_radius = 2.6; rm.height = 38.0; rm.radial_segments = 12
+	rocket.mesh = rm; rocket.material_override = concrete_mat; rocket.position = bk_pos + Vector3(0, 22.0, 0)
+	add_child(rocket)
+	_add_box(bk_pos + Vector3(0, 42.0, 0), Vector3(1.2, 4.0, 1.2), Color.WHITE, false, false, _neon_mat(Color(1.0, 0.36, 0.14), 1.8))
+	_add_sign(bk_pos + Vector3(0, 47.0, 0), "БАЙКОНУР • СТАРТ №1", Color(0.95, 0.98, 1.0), PI * 0.25, 48, 0.08)
 
 func _build_skyline() -> void:
 	var rng := RandomNumberGenerator.new()

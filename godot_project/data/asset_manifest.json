@@ -1,0 +1,556 @@
+{
+  "schema_version": "1.0.0",
+  "pack_name": "KZ Drive 3D HD Asset Pack",
+  "total_files": 77,
+  "total_hd_bytes": 601083139,
+  "total_core_bytes": 9308294,
+  "summary": {
+    "hd_total_bytes": 601083139,
+    "hd_total_mib": 573.24,
+    "core_total_bytes": 9308294,
+    "core_total_mib": 8.88,
+    "combined_total_bytes": 610391433,
+    "combined_total_mib": 582.11
+  },
+  "assets": [
+    {
+      "path": "godot_project/assets/core/amb_steppe_wind.wav",
+      "pack": "core",
+      "category": "audio",
+      "bytes": 3072044,
+      "sha256": "e644994a4acebbab094b143695a6a8b50cbed812c77693ea76176b2c87d78265"
+    },
+    {
+      "path": "godot_project/assets/core/amb_steppe_wind.wav.import",
+      "pack": "core",
+      "category": "core",
+      "bytes": 515,
+      "sha256": "db4c5da35f16ddc60057ed863082b94592e28e46b00e023ec6254cf78effb931"
+    },
+    {
+      "path": "godot_project/assets/core/boot_splash.png",
+      "pack": "core",
+      "category": "core",
+      "bytes": 1267124,
+      "sha256": "7b429e6af95e6f32ee59bd2e5f7c641cd8c9d6494cc81a35e308e4e8acf1c39f"
+    },
+    {
+      "path": "godot_project/assets/core/boot_splash.png.import",
+      "pack": "core",
+      "category": "core",
+      "bytes": 779,
+      "sha256": "93f88e18f980a0d547bcf8099c58ce03e42cc6f8a54f77b8abc745399c0ee020"
+    },
+    {
+      "path": "godot_project/assets/core/kz_map_relief.png",
+      "pack": "core",
+      "category": "core",
+      "bytes": 1126476,
+      "sha256": "a467e2e2deedd3747d64d21b0e3c70b2d6b17fab1f9f889b48aaf9d70d912eb2"
+    },
+    {
+      "path": "godot_project/assets/core/kz_map_relief.png.import",
+      "pack": "core",
+      "category": "core",
+      "bytes": 785,
+      "sha256": "4ea66ab1338a4e93a418d54c22f7857bc8e0d9f536adb1255b45540eabbd750c"
+    },
+    {
+      "path": "godot_project/assets/core/music_steppe_dombra.wav",
+      "pack": "core",
+      "category": "audio",
+      "bytes": 3840044,
+      "sha256": "6b934a78a952aa2dc8ff880c719ae1698ba052f1a4787851bda5bc575fdbeb0a"
+    },
+    {
+      "path": "godot_project/assets/core/music_steppe_dombra.wav.import",
+      "pack": "core",
+      "category": "core",
+      "bytes": 527,
+      "sha256": "4241157be9692c842d33a67ea1e6d361a37bbac8d7d7e62a89d3d7872d270517"
+    },
+    {
+      "path": "build_hd_assets/artwork/boot_splash_4k.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 10782041,
+      "sha256": "f0d1cf97555ab464c1dcb0b57ab23e6245e186062dc7b8f143d75039a22aed34"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_almaty_vip.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2849168,
+      "sha256": "da22141f1d2101c935b531c41c5d0f8459f1ea927aa9b156e2a2d21ff96ffe10"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_altai_peaks.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2792459,
+      "sha256": "b8491672e807f4b7e76658fe2296323357502dd5f5b6a8105779e26efc234298"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_arena_dala.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2845178,
+      "sha256": "de9cd461914621bb39e6240b998a1a29fc6d4e225ef8d18eb80cf3f2523d1afb"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_astana_night.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2838839,
+      "sha256": "b43073f75f7b6eb24a4a798564a53fadbf0695a5fee993d5fff6d35406df9d6c"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_baikonur_launch.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2837103,
+      "sha256": "1071bd958958fb3a6f6195363634d7ddba2de102595cc63b3067be215c22d436"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_balkhash_breeze.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2826869,
+      "sha256": "86d3717c83467b8667e8eae1541aaa92bab4c1d6c19b8197123119a9f5dcbf11"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_burabay_pines.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2779331,
+      "sha256": "c4a1ebeaa9361de72c8b521a1b4dba3132f67dbd428e2db8792d9c19030bd4ec"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_caspian_aktau.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2794792,
+      "sha256": "031aaf0522ca76c4d90109d9d93c4db90f38a4a33c5a16051f9272f834539899"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_charyn_canyon.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2778552,
+      "sha256": "b84a74f2ffcc2b67090a80d3491ba8b1758495e03cf7847adbf870f13f2bcca7"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_khorgos_night.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2815142,
+      "sha256": "384d4522b6ee7137e205bcd7b4e3fff8e55efceaea16438123d63ae77fa56cf2"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_medeu_dawn.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2801686,
+      "sha256": "b41aaa272caf67c04455314a4432e8a149b1c1c9f72c92913b83289836aaddd9"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_shymkent_dusk.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2804240,
+      "sha256": "94d68161f416ff39fb8b39a9ddccc90e5096dc3ed869a19b365a22076433803e"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_steppe_gold.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2780142,
+      "sha256": "5bf5136cde05d456672207e2e30c39a7de8c74fc74c33925a9c4125ced93bc7d"
+    },
+    {
+      "path": "build_hd_assets/artwork/plate_turkistan_sunset.png",
+      "pack": "hd",
+      "category": "artwork",
+      "bytes": 2796473,
+      "sha256": "97d97994db36a48a06777b22c266118ebde9335e003d1f18280af1382cc4178d"
+    },
+    {
+      "path": "build_hd_assets/audio/amb_almaty_rain_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 17280044,
+      "sha256": "70dfddb1bbde312bbb1f84998c538dc2cd1706298d8af74467a04b4b0876cec8"
+    },
+    {
+      "path": "build_hd_assets/audio/amb_astana_city_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 17280044,
+      "sha256": "f04846c5cb07714e8cbdfe142fa4f549c642233aaf1213223f4cfed9ebc23f0a"
+    },
+    {
+      "path": "build_hd_assets/audio/amb_caspian_waves_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 17280044,
+      "sha256": "95a6dbebada6e52150ac6603610e965df0e9dba9bf872ff33cd51e60e46d5fdd"
+    },
+    {
+      "path": "build_hd_assets/audio/amb_mountain_pass_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 17280044,
+      "sha256": "638f607f6e3033fa4efdb53f98aa32e7148370d0e89bf667db3f0fe3220e1038"
+    },
+    {
+      "path": "build_hd_assets/audio/amb_steppe_wind_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 17280044,
+      "sha256": "2cf1741c1f33331ca2b4bc43f3e1bc3c7ffe0ef8212617efab618e6f377b3c7c"
+    },
+    {
+      "path": "build_hd_assets/audio/music_arena_tension_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 17280044,
+      "sha256": "715dd9e32c9a25128d317f786abd62c4b006a3395607092af80a4a461eb2d68e"
+    },
+    {
+      "path": "build_hd_assets/audio/music_astana_night_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 23040044,
+      "sha256": "be57fdfc81e7ae2a364312d6b135a9ae934074c4cac6691ac951e8669c4fcebb"
+    },
+    {
+      "path": "build_hd_assets/audio/music_kui_journey_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 23040044,
+      "sha256": "8113499b075661a2203c1bc30bd15d85aa7b3fc553b4b77db99b7c2f3704e718"
+    },
+    {
+      "path": "build_hd_assets/audio/music_silk_road_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 23040044,
+      "sha256": "656b30c68b2d1368da2b7b451d9ba93b7691490a75934f36ecb0b04b182d8811"
+    },
+    {
+      "path": "build_hd_assets/audio/music_steppe_dombra_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 23040044,
+      "sha256": "b7964a3d2e7f30c3fc563ebde83d6f45c03a45fbf32c04e214f8fdfdb9c1f314"
+    },
+    {
+      "path": "build_hd_assets/audio/sfx_engine_cruise_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 11520044,
+      "sha256": "40da5e0dc1cf432f32a46af301b385d58ea0be8997a345827c55e869946bd192"
+    },
+    {
+      "path": "build_hd_assets/audio/sfx_railway_freight_hd.wav",
+      "pack": "hd",
+      "category": "audio",
+      "bytes": 11520044,
+      "sha256": "07d9384bba0522219dee41faa287908830b8cf1d0bc901ca72c08c1b8700e664"
+    },
+    {
+      "path": "build_hd_assets/maps/kz_autumn_season_4k.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 13574812,
+      "sha256": "92a225ebb2e2aaf47220a2e1af2613d0a6aa0f868eabc43602735df918bfee57"
+    },
+    {
+      "path": "build_hd_assets/maps/kz_heightmap_4k.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 2091846,
+      "sha256": "b04b5b456c94efe720666561f692d65e23e2a4676356008dbed136a4d357f817"
+    },
+    {
+      "path": "build_hd_assets/maps/kz_night_lights_4k.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 11657012,
+      "sha256": "fa6a932e4c902306b422315cb38ed17058bdbf84941b5472f3947df4a1e80185"
+    },
+    {
+      "path": "build_hd_assets/maps/kz_satellite_biome_4k.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 13573873,
+      "sha256": "1b330e1e48ed2bff726f4fab9cbdff079b63dfa3c04e7f04fd7eb374f6d468c8"
+    },
+    {
+      "path": "build_hd_assets/maps/kz_topographic_4k.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 14242423,
+      "sha256": "18a69909ee5cb2d2ec35dea84ae918660447043d5f5cc7bca5d75f1b46fe1c5b"
+    },
+    {
+      "path": "build_hd_assets/maps/kz_winter_season_4k.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 13109351,
+      "sha256": "9acac31c99eb905b2c5d26bf2bcfd96f9e59a6f02ea3e14125142c51463ff823"
+    },
+    {
+      "path": "build_hd_assets/maps/region_almaty_jetisu.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 9788693,
+      "sha256": "acf0599285d5a6789e6789071465266288acf7e65fbdfd8e44d3e5cd6be5b8ff"
+    },
+    {
+      "path": "build_hd_assets/maps/region_astana_akmola.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 10312492,
+      "sha256": "8f86c07f9f038bc188d3a93831b6b64b9362695021066b880addb9e3f4b7fcf1"
+    },
+    {
+      "path": "build_hd_assets/maps/region_central_ulytau.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 9762901,
+      "sha256": "cce21797c42d49c2eb1176697c9b015f2ffb70effb6d29948ee28a51f0413973"
+    },
+    {
+      "path": "build_hd_assets/maps/region_east_altai_abai.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 10245186,
+      "sha256": "1adccc5185fd72aff0fdddb30b01e5c19bf5ad42b87fd297feb725aafbed1cc2"
+    },
+    {
+      "path": "build_hd_assets/maps/region_shymkent_turkistan.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 10273699,
+      "sha256": "29effc07875186ec1d3faded56f3e8afed25af44cfed61e92f69e3d14fdb90d6"
+    },
+    {
+      "path": "build_hd_assets/maps/region_west_caspian.png",
+      "pack": "hd",
+      "category": "maps",
+      "bytes": 9820262,
+      "sha256": "de4a3a812ec77e3a3602fd7870efd3f4545e95f313a857ade752c206c29a4749"
+    },
+    {
+      "path": "build_hd_assets/textures/alatau_snow_rock_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 6204909,
+      "sha256": "83ce4ef10801a2069c875e5f98afbb4d1c0c40c716ac46bb6a06cc0513230d00"
+    },
+    {
+      "path": "build_hd_assets/textures/alatau_snow_rock_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 5115527,
+      "sha256": "4812aa9124b4fad5f9e3ee74c0e50038630e2307a2c12df72870acf865c5e4d8"
+    },
+    {
+      "path": "build_hd_assets/textures/alatau_snow_rock_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 10026115,
+      "sha256": "383cd5a59811b977597fe8091bb0dca6c9c155bb4fe45ec754d0ffe41633449a"
+    },
+    {
+      "path": "build_hd_assets/textures/almaty_glass_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 162002,
+      "sha256": "b6f174b314ef3221f24cdba31de1df75b39f781ef2bc7ab4f2620d9cc1c3f609"
+    },
+    {
+      "path": "build_hd_assets/textures/almaty_glass_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 794680,
+      "sha256": "59169e7dbf4c78914d23b7213e1b819b41430920f8cbc8d5e16990ed7b20b493"
+    },
+    {
+      "path": "build_hd_assets/textures/almaty_glass_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 7653189,
+      "sha256": "28b67e4bd135d8276d60acc57648c7fe1d0e8060813619f4e0cf48d4694c0208"
+    },
+    {
+      "path": "build_hd_assets/textures/asphalt_kz_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 4075730,
+      "sha256": "2446583ae40fcaac85de3dce0a9e51c65b7850e73556dc67e5ee9de877dd934a"
+    },
+    {
+      "path": "build_hd_assets/textures/asphalt_kz_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 11769600,
+      "sha256": "584160df73a491c765bf6e23797963359a185b5eed60f9cff95a0e4392e24635"
+    },
+    {
+      "path": "build_hd_assets/textures/asphalt_kz_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 10796926,
+      "sha256": "14ba8c1b856f3b81472faf42041d31e42a2e5b5e07d87885f025a2725930e9b7"
+    },
+    {
+      "path": "build_hd_assets/textures/baiterek_marble_gold_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 1072912,
+      "sha256": "4a87e11bc79a846c55a1d9d413334f2a5039f5b3f7e2cea7e2a37bd09df298b4"
+    },
+    {
+      "path": "build_hd_assets/textures/baiterek_marble_gold_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 2955660,
+      "sha256": "974a1e57ad433a9309585443f3ac238d8bc7f4ee618cf7f2c523caa0c8bf896e"
+    },
+    {
+      "path": "build_hd_assets/textures/baiterek_marble_gold_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 9522093,
+      "sha256": "a845d285b8b3ecd53bc1e94bdfea0309028eb9b4f0d24f3880488e851d383502"
+    },
+    {
+      "path": "build_hd_assets/textures/charyn_sandstone_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 5971327,
+      "sha256": "e25eda1fdf5cd76df4bbfc4b099e50849373e1f47d6ab6f9d7a9e0a48dae95ab"
+    },
+    {
+      "path": "build_hd_assets/textures/charyn_sandstone_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 7144412,
+      "sha256": "bf081414867bd87bf9fe883a23bdf189b59916df46c470abb202de5054d2a591"
+    },
+    {
+      "path": "build_hd_assets/textures/charyn_sandstone_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 10652400,
+      "sha256": "f41a5e2f4851bfc115762cc18b76efa7883481eb99d42e21d1f938a2debd0849"
+    },
+    {
+      "path": "build_hd_assets/textures/concrete_facade_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 4149075,
+      "sha256": "cd290203d2902fc8a1746236a2e6caf1845481f9a385ea634cadf688755d8bbd"
+    },
+    {
+      "path": "build_hd_assets/textures/concrete_facade_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 5873270,
+      "sha256": "99481d5d14b1f1cf878141c9004672ecbd6a4ee5f656061a5dd1778beaa17c47"
+    },
+    {
+      "path": "build_hd_assets/textures/concrete_facade_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 9487120,
+      "sha256": "fe9d80161693c5b5586cf6c44e62b5b08a3e4a017024d190fca4257416193801"
+    },
+    {
+      "path": "build_hd_assets/textures/desert_dunes_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 5975860,
+      "sha256": "263c5ee2cf533f7baea9a8b23176699c4c16ba0d099947dcc4ad59a010121a26"
+    },
+    {
+      "path": "build_hd_assets/textures/desert_dunes_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 7868871,
+      "sha256": "c93f96b521c85b0244ba49ab2a9dfd089bb0129744f7a30a22da9fcf76e8ed7a"
+    },
+    {
+      "path": "build_hd_assets/textures/desert_dunes_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 11155391,
+      "sha256": "5637dadf3b1aafb7a48bb17a1c55373425f256e12ca1d2f162a8544d35a3adc9"
+    },
+    {
+      "path": "build_hd_assets/textures/granite_plaza_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 4069732,
+      "sha256": "7fd993287631f11dcf80647184b212188e5a782cb3e0fe7ae4b86e8a17799757"
+    },
+    {
+      "path": "build_hd_assets/textures/granite_plaza_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 2016614,
+      "sha256": "39b824237f1c5bd3344d7df1795a3f1d4a5f83f00e1075a3ddbc986f4a822354"
+    },
+    {
+      "path": "build_hd_assets/textures/granite_plaza_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 7807724,
+      "sha256": "6a598da642ecc3dd080f489b30af652ef81ec36ae1557b77c546f47bfac453d7"
+    },
+    {
+      "path": "build_hd_assets/textures/rail_ballast_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 5389881,
+      "sha256": "81e8f1bfe3558d9e77456f7a642563f41bec66eb937772cc39b5a90e084eca27"
+    },
+    {
+      "path": "build_hd_assets/textures/rail_ballast_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 11768408,
+      "sha256": "428ffdbf24938302188f7693c8074703f182ab82bd04ad99bc2eacde4448cefe"
+    },
+    {
+      "path": "build_hd_assets/textures/rail_ballast_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 11093420,
+      "sha256": "8d1fe6b5d7aa02b8d22050a5c12b2ce3027cefddc17549ccd0c4aabd58171cef"
+    },
+    {
+      "path": "build_hd_assets/textures/steppe_grass_albedo.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 7040418,
+      "sha256": "dbab5e909f543c3414f9209100ebbec59e0636cf2cf29528fd3fbdea69255842"
+    },
+    {
+      "path": "build_hd_assets/textures/steppe_grass_normal.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 5711535,
+      "sha256": "218e9cdb1b4193742d8e1e71c6b0287514ca41569f888843a331b1007adf775b"
+    },
+    {
+      "path": "build_hd_assets/textures/steppe_grass_orm.png",
+      "pack": "hd",
+      "category": "textures",
+      "bytes": 10303245,
+      "sha256": "fdc87a9fca68f22dd7bc56b56838d738fca19c786b3af5c434b5639e20c0ec12"
+    }
+  ]
+}

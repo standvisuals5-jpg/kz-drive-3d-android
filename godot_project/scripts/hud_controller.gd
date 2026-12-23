@@ -709,17 +709,24 @@ func _build_place_modal() -> void:
 func _build_big_map_modal() -> void:
 	map_panel = PanelContainer.new()
 	map_panel.set_anchors_preset(Control.PRESET_CENTER)
-	map_panel.offset_left = -310; map_panel.offset_right = 310
-	map_panel.offset_top = -238; map_panel.offset_bottom = 238
+	map_panel.offset_left = -355; map_panel.offset_right = 355
+	map_panel.offset_top = -265; map_panel.offset_bottom = 265
 	map_panel.add_theme_stylebox_override("panel", UITheme.panel(Color(0.04, 0.07, 0.13, 0.97), Color(1.0, 0.80, 0.22, 0.55), 22, 2, 16, 14))
 	map_panel.visible = false
 	root_ctrl.add_child(map_panel)
 
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 8)
 	var hdr := HBoxContainer.new(); hdr.add_theme_constant_override("separation", 8)
-	var t := Label.new(); t.text = "КАРТА ГОРОДА  •  НАЖМИ ДЛЯ МЕТКИ"
+	var t := Label.new(); t.text = "КАРТА ҚАЗАҚСТАН / ГОРОД"
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.add_theme_font_size_override("font_size", 16); t.add_theme_color_override("font_color", Color(1.0, 0.84, 0.24))
+	var mode_btn := Button.new(); mode_btn.text = "Весь Казахстан"
+	UITheme.style_btn(mode_btn, Color(0.10, 0.42, 0.68), Color(0.16, 0.56, 0.86), Color(0.38, 0.86, 1.0), Color.WHITE, 10, 12)
+	mode_btn.pressed.connect(func():
+		var next_mode: String = "kz" if big_map_ctrl.view_mode == "local" else "local"
+		big_map_ctrl.set_view_mode(next_mode)
+		mode_btn.text = "Город 3D" if next_mode == "kz" else "Весь Казахстан"
+	)
 	var z_in := Button.new(); z_in.text = "+"
 	UITheme.style_btn(z_in, Color(0.14, 0.22, 0.34), Color(0.22, 0.34, 0.52), Color(1, 1, 1, 0.25), Color.WHITE, 10, 14)
 	z_in.pressed.connect(func(): big_map_ctrl.zoom_by(1.25))
@@ -729,13 +736,23 @@ func _build_big_map_modal() -> void:
 	var close := Button.new(); close.text = "✕"
 	UITheme.style_btn(close, Color(0.36, 0.12, 0.16), Color(0.50, 0.18, 0.22), Color(1, 1, 1, 0.2), Color.WHITE, 10, 14)
 	close.pressed.connect(func(): map_panel.visible = false)
-	hdr.add_child(t); hdr.add_child(z_in); hdr.add_child(z_out); hdr.add_child(close)
+	hdr.add_child(t); hdr.add_child(mode_btn); hdr.add_child(z_in); hdr.add_child(z_out); hdr.add_child(close)
 	vb.add_child(hdr)
+
+	var layer_bar := HBoxContainer.new(); layer_bar.add_theme_constant_override("separation", 5)
+	for ld in [["borders", "Регионы"], ["highways", "Трассы"], ["railways", "Ж/Д"], ["water", "Реки/Моря"], ["airports", "Аэро"], ["landmarks", "Места"], ["missions", "Миссии"]]:
+		var lb := Button.new(); lb.text = str(ld[1])
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UITheme.style_btn(lb, Color(0.10, 0.18, 0.30), Color(0.18, 0.30, 0.48), Color(0.38, 0.78, 1.0, 0.5), Color.WHITE, 8, 10)
+		var lid: String = str(ld[0])
+		lb.pressed.connect(func(): big_map_ctrl.toggle_layer(lid))
+		layer_bar.add_child(lb)
+	vb.add_child(layer_bar)
 
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 12)
 	big_map_ctrl = preload("res://scripts/map_canvas.gd").new()
 	big_map_ctrl.is_big = true
-	big_map_ctrl.custom_minimum_size = Vector2(360, 360)
+	big_map_ctrl.custom_minimum_size = Vector2(450, 390)
 	hb.add_child(big_map_ctrl)
 
 	var poi_vb := VBoxContainer.new()

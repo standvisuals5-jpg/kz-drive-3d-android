@@ -272,79 +272,122 @@ func _build_ui() -> void:
 	)
 	saves_box.add_child(s_back)
 
-	# === 4. SETTINGS PANEL ===
+	# === 4. SETTINGS PANEL (M4 Expanded Settings) ===
 	settings_panel = PanelContainer.new()
 	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
-	settings_panel.offset_left = -245; settings_panel.offset_right = 245
-	settings_panel.offset_top = -270; settings_panel.offset_bottom = 270
-	settings_panel.add_theme_stylebox_override("panel", UITheme.panel(Color(0.04, 0.07, 0.13, 0.96), Color(0.24, 0.82, 1.0, 0.45), 24, 2, 22, 18))
+	settings_panel.offset_left = -280; settings_panel.offset_right = 280
+	settings_panel.offset_top = -300; settings_panel.offset_bottom = 300
+	settings_panel.add_theme_stylebox_override("panel", UITheme.panel(Color(0.04, 0.07, 0.13, 0.97), Color(0.24, 0.82, 1.0, 0.50), 24, 2, 20, 16))
 	settings_panel.visible = false
 	add_child(settings_panel)
 
-	var settings_box := VBoxContainer.new()
-	settings_box.add_theme_constant_override("separation", 8)
-	settings_panel.add_child(settings_box)
+	var settings_outer := VBoxContainer.new()
+	settings_outer.add_theme_constant_override("separation", 8)
+	settings_panel.add_child(settings_outer)
 
 	var st_title := Label.new()
-	st_title.text = "НАСТРОЙКИ"
+	st_title.text = "НАСТРОЙКИ • KZ DRIVE 3D"
 	st_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	st_title.add_theme_font_size_override("font_size", 24)
+	st_title.add_theme_font_size_override("font_size", 22)
 	st_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.24))
-	settings_box.add_child(st_title)
+	settings_outer.add_child(st_title)
 
+	var st_scroll := ScrollContainer.new()
+	st_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	settings_outer.add_child(st_scroll)
+
+	var settings_box := VBoxContainer.new()
+	settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_box.add_theme_constant_override("separation", 7)
+	st_scroll.add_child(settings_box)
+
+	# --- Section: Graphics ---
+	_add_settings_header(settings_box, "ГРАФИКА И ОКРУЖЕНИЕ")
 	var gfx_btn := _menu_button(_gfx_label())
 	gfx_btn.pressed.connect(func():
-		GameState.settings["graphics_quality"] = (int(GameState.settings["graphics_quality"]) + 1) % 3
+		GameState.settings["graphics_quality"] = (int(GameState.settings.get("graphics_quality", 2)) + 1) % 4
 		gfx_btn.text = _gfx_label()
 		GameState.save_settings()
 	)
 	settings_box.add_child(gfx_btn)
 
-	var sens_lbl := Label.new()
-	sens_lbl.text = "Чувствительность камеры: %.1fx" % float(GameState.settings["camera_sens"])
-	sens_lbl.add_theme_font_size_override("font_size", 14)
-	settings_box.add_child(sens_lbl)
-	var sens_slider := HSlider.new()
-	sens_slider.min_value = 0.4; sens_slider.max_value = 2.4; sens_slider.step = 0.1
-	sens_slider.value = float(GameState.settings["camera_sens"])
-	sens_slider.value_changed.connect(func(v: float):
-		GameState.settings["camera_sens"] = v
-		sens_lbl.text = "Чувствительность камеры: %.1fx" % v
-		GameState.save_settings()
-	)
-	settings_box.add_child(sens_slider)
+	_add_settings_slider(settings_box, "Масштаб рендера", "render_scale", 0.65, 1.0, 0.05, func(v): return "%d%%" % int(round(v * 100.0)))
+	_add_settings_slider(settings_box, "Дальность прорисовки", "draw_distance", 120.0, 480.0, 20.0, func(v): return "%d м" % int(v))
 
-	var fov_lbl := Label.new()
-	fov_lbl.text = "Угол обзора (FOV): %d°" % int(GameState.settings["fov"])
-	fov_lbl.add_theme_font_size_override("font_size", 14)
-	settings_box.add_child(fov_lbl)
-	var fov_slider := HSlider.new()
-	fov_slider.min_value = 54.0; fov_slider.max_value = 84.0; fov_slider.step = 1.0
-	fov_slider.value = float(GameState.settings["fov"])
-	fov_slider.value_changed.connect(func(v: float):
-		GameState.settings["fov"] = v
-		fov_lbl.text = "Угол обзора (FOV): %d°" % int(v)
+	var msaa_btn := _menu_button(_msaa_label())
+	msaa_btn.pressed.connect(func():
+		GameState.settings["msaa_level"] = (int(GameState.settings.get("msaa_level", 1)) + 1) % 3
+		msaa_btn.text = _msaa_label()
 		GameState.save_settings()
 	)
-	settings_box.add_child(fov_slider)
+	settings_box.add_child(msaa_btn)
 
-	var vol_lbl := Label.new()
-	vol_lbl.text = "Громкость звука: %d%%" % int(float(GameState.settings["sound_volume"]) * 100.0)
-	vol_lbl.add_theme_font_size_override("font_size", 14)
-	settings_box.add_child(vol_lbl)
-	var vol_slider := HSlider.new()
-	vol_slider.min_value = 0.0; vol_slider.max_value = 1.0; vol_slider.step = 0.05
-	vol_slider.value = float(GameState.settings["sound_volume"])
-	vol_slider.value_changed.connect(func(v: float):
-		GameState.settings["sound_volume"] = v
-		vol_lbl.text = "Громкость звука: %d%%" % int(v * 100.0)
+	var sh_btn := _menu_button(_shadow_label())
+	sh_btn.pressed.connect(func():
+		GameState.settings["shadow_quality"] = (int(GameState.settings.get("shadow_quality", 2)) + 1) % 4
+		sh_btn.text = _shadow_label()
 		GameState.save_settings()
 	)
-	settings_box.add_child(vol_slider)
+	settings_box.add_child(sh_btn)
+
+	var fps_btn := _menu_button(_fps_label())
+	fps_btn.pressed.connect(func():
+		var caps: Array[int] = [30, 60, 120, 0]
+		var idx: int = caps.find(int(GameState.settings.get("fps_cap", 60)))
+		GameState.settings["fps_cap"] = caps[(idx + 1) % caps.size()]
+		fps_btn.text = _fps_label()
+		GameState.save_settings()
+	)
+	settings_box.add_child(fps_btn)
+
+	var w_btn := _menu_button(_weather_label())
+	w_btn.pressed.connect(func():
+		GameState.settings["weather_mode"] = (int(GameState.settings.get("weather_mode", 0)) + 1) % 6
+		w_btn.text = _weather_label()
+		GameState.save_settings()
+	)
+	settings_box.add_child(w_btn)
+
+	var fog_btn := _menu_button("Туман / дымка: " + ("ВКЛ" if bool(GameState.settings.get("fog_enabled", true)) else "ВЫКЛ"))
+	fog_btn.pressed.connect(func():
+		GameState.settings["fog_enabled"] = not bool(GameState.settings.get("fog_enabled", true))
+		fog_btn.text = "Туман / дымка: " + ("ВКЛ" if bool(GameState.settings["fog_enabled"]) else "ВЫКЛ")
+		GameState.save_settings()
+	)
+	settings_box.add_child(fog_btn)
+
+	var bloom_btn := _menu_button("Свечение (Bloom/Glow): " + ("ВКЛ" if bool(GameState.settings.get("bloom_enabled", true)) else "ВЫКЛ"))
+	bloom_btn.pressed.connect(func():
+		GameState.settings["bloom_enabled"] = not bool(GameState.settings.get("bloom_enabled", true))
+		bloom_btn.text = "Свечение (Bloom/Glow): " + ("ВКЛ" if bool(GameState.settings["bloom_enabled"]) else "ВЫКЛ")
+		GameState.save_settings()
+	)
+	settings_box.add_child(bloom_btn)
+
+	# --- Section: Audio ---
+	_add_settings_header(settings_box, "ЗВУК И АТМОСФЕРА")
+	_add_settings_slider(settings_box, "Общая громкость", "sound_volume", 0.0, 1.0, 0.05, func(v): return "%d%%" % int(round(v * 100.0)))
+	_add_settings_slider(settings_box, "Музыка (Домбра/Степь)", "music_volume", 0.0, 1.0, 0.05, func(v): return "%d%%" % int(round(v * 100.0)))
+	_add_settings_slider(settings_box, "Эффекты (SFX)", "sfx_volume", 0.0, 1.0, 0.05, func(v): return "%d%%" % int(round(v * 100.0)))
+	_add_settings_slider(settings_box, "Амбиент природы", "ambient_volume", 0.0, 1.0, 0.05, func(v): return "%d%%" % int(round(v * 100.0)))
+	_add_settings_slider(settings_box, "Двигатель / дрифт", "engine_volume", 0.0, 1.0, 0.05, func(v): return "%d%%" % int(round(v * 100.0)))
+
+	# --- Section: Controls & Camera ---
+	_add_settings_header(settings_box, "УПРАВЛЕНИЕ И КАМЕРА")
+	_add_settings_slider(settings_box, "Чувствительность камеры", "camera_sens", 0.4, 2.4, 0.1, func(v): return "%.1fx" % v)
+	_add_settings_slider(settings_box, "Угол обзора (FOV)", "fov", 54.0, 88.0, 1.0, func(v): return "%d°" % int(v))
+
+	var scheme_btn := _menu_button(_control_scheme_label())
+	scheme_btn.pressed.connect(func():
+		GameState.settings["control_scheme"] = (int(GameState.settings.get("control_scheme", 0)) + 1) % 3
+		scheme_btn.text = _control_scheme_label()
+		GameState.save_settings()
+	)
+	settings_box.add_child(scheme_btn)
 
 	var auto_btn := _menu_button(_auto_cam_label())
 	auto_btn.pressed.connect(func():
-		GameState.settings["auto_center_cam"] = not bool(GameState.settings["auto_center_cam"])
+		GameState.settings["auto_center_cam"] = not bool(GameState.settings.get("auto_center_cam", true))
 		auto_btn.text = _auto_cam_label()
 		GameState.save_settings()
 	)
@@ -352,19 +395,11 @@ func _build_ui() -> void:
 
 	var inv_btn := _menu_button(_invert_y_label())
 	inv_btn.pressed.connect(func():
-		GameState.settings["invert_y"] = not bool(GameState.settings["invert_y"])
+		GameState.settings["invert_y"] = not bool(GameState.settings.get("invert_y", false))
 		inv_btn.text = _invert_y_label()
 		GameState.save_settings()
 	)
 	settings_box.add_child(inv_btn)
-
-	var trf_btn := _menu_button(_traffic_label())
-	trf_btn.pressed.connect(func():
-		GameState.settings["traffic_enabled"] = not bool(GameState.settings["traffic_enabled"])
-		trf_btn.text = _traffic_label()
-		GameState.save_settings()
-	)
-	settings_box.add_child(trf_btn)
 
 	var hud_btn := _menu_button("РАСПОЛОЖЕНИЕ КНОПОК (HUD)", Color(0.14, 0.34, 0.58, 0.94))
 	hud_btn.pressed.connect(func():
@@ -375,18 +410,131 @@ func _build_ui() -> void:
 	)
 	settings_box.add_child(hud_btn)
 
+	# --- Section: Gameplay & Localization ---
+	_add_settings_header(settings_box, "ГЕЙМПЛЕЙ И ЯЗЫК")
+	var trf_btn := _menu_button(_traffic_label())
+	trf_btn.pressed.connect(func():
+		GameState.settings["traffic_enabled"] = not bool(GameState.settings.get("traffic_enabled", true))
+		trf_btn.text = _traffic_label()
+		GameState.save_settings()
+	)
+	settings_box.add_child(trf_btn)
+
+	_add_settings_slider(settings_box, "Плотность трафика", "traffic_density", 0.0, 1.5, 0.1, func(v): return "%d%%" % int(round(v * 100.0)))
+	_add_settings_slider(settings_box, "Плотность камер Сергек", "sergek_density", 0.2, 1.5, 0.1, func(v): return "%d%%" % int(round(v * 100.0)))
+	_add_settings_slider(settings_box, "Скорость суток", "cycle_speed_mult", 0.0, 3.0, 0.25, func(v): return "%.2fx" % v)
+
+	var lang_btn := _menu_button(_lang_label())
+	lang_btn.pressed.connect(func():
+		var langs: Array[String] = ["ru", "kk", "en"]
+		var idx: int = langs.find(str(GameState.settings.get("language", "ru")))
+		GameState.settings["language"] = langs[(idx + 1) % langs.size()]
+		lang_btn.text = _lang_label()
+		GameState.save_settings()
+	)
+	settings_box.add_child(lang_btn)
+
+	var unit_btn := _menu_button(_units_label())
+	unit_btn.pressed.connect(func():
+		GameState.settings["speed_units"] = "mph" if str(GameState.settings.get("speed_units", "kmh")) == "kmh" else "kmh"
+		unit_btn.text = _units_label()
+		GameState.save_settings()
+	)
+	settings_box.add_child(unit_btn)
+
+	var fps_show_btn := _menu_button("Счётчик FPS: " + ("ВКЛ" if bool(GameState.settings.get("show_fps", false)) else "ВЫКЛ"))
+	fps_show_btn.pressed.connect(func():
+		GameState.settings["show_fps"] = not bool(GameState.settings.get("show_fps", false))
+		fps_show_btn.text = "Счётчик FPS: " + ("ВКЛ" if bool(GameState.settings["show_fps"]) else "ВЫКЛ")
+		GameState.save_settings()
+	)
+	settings_box.add_child(fps_show_btn)
+
+	# --- Section: HD Asset Pack Status ---
+	_add_settings_header(settings_box, "HD-ПАКЕТ АССЕТОВ (500+ МБ)")
+	var hd_info: Dictionary = GameState.get_hd_pack_status()
+	var hd_lbl := Label.new()
+	var mb_str: String = "%.1f МБ" % float(hd_info.get("total_mb", 0.0)) if float(hd_info.get("total_mb", 0.0)) > 0.0 else "500+ МБ"
+	hd_lbl.text = ("Статус: Установлен (%d файлов, %s)" % [int(hd_info.get("file_count", 0)), mb_str]) if bool(hd_info.get("installed", false)) else ("Статус: Базовый пакет в APK (HD-пак: %s в GitHub Releases)" % mb_str)
+	hd_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hd_lbl.add_theme_font_size_override("font_size", 12)
+	hd_lbl.add_theme_color_override("font_color", Color(0.38, 0.96, 0.62) if bool(hd_info.get("installed", false)) else Color(0.75, 0.88, 1.0))
+	settings_box.add_child(hd_lbl)
+
+	var hd_toggle := _menu_button("HD-текстуры: " + ("ВКЛ" if bool(GameState.settings.get("hd_textures_enabled", true)) else "ВЫКЛ"))
+	hd_toggle.pressed.connect(func():
+		GameState.settings["hd_textures_enabled"] = not bool(GameState.settings.get("hd_textures_enabled", true))
+		hd_toggle.text = "HD-текстуры: " + ("ВКЛ" if bool(GameState.settings["hd_textures_enabled"]) else "ВЫКЛ")
+		GameState.save_settings()
+	)
+	settings_box.add_child(hd_toggle)
+
 	var st_back := _menu_button("← ГОТОВО", Color(0.12, 0.54, 0.34, 0.96))
 	st_back.pressed.connect(func():
 		GameState.sfx_requested.emit("click")
 		settings_panel.visible = false
 		menu_panel.visible = true
 	)
-	settings_box.add_child(st_back)
+	settings_outer.add_child(st_back)
+
+func _add_settings_header(parent: VBoxContainer, txt: String) -> void:
+	var h := Label.new()
+	h.text = txt
+	h.add_theme_font_size_override("font_size", 12)
+	h.add_theme_color_override("font_color", Color(0.38, 0.88, 1.0))
+	parent.add_child(h)
+
+func _add_settings_slider(parent: VBoxContainer, title_txt: String, key: String, mn: float, mx: float, st: float, fmt_cb: Callable) -> void:
+	var cur: float = float(GameState.settings.get(key, mn))
+	var lbl := Label.new()
+	lbl.text = "%s: %s" % [title_txt, fmt_cb.call(cur)]
+	lbl.add_theme_font_size_override("font_size", 13)
+	parent.add_child(lbl)
+	var sl := HSlider.new()
+	sl.min_value = mn; sl.max_value = mx; sl.step = st
+	sl.value = cur
+	sl.value_changed.connect(func(v: float):
+		GameState.settings[key] = v
+		lbl.text = "%s: %s" % [title_txt, fmt_cb.call(v)]
+		GameState.save_settings()
+	)
+	parent.add_child(sl)
 
 func _gfx_label() -> String:
-	var q: int = clamp(int(GameState.settings.get("graphics_quality", 2)), 0, 2)
-	var names: Array[String] = ["Низкая (Макс. FPS)", "Средняя (Тени)", "Высокая (Тени + Фонари)"]
+	var q: int = clamp(int(GameState.settings.get("graphics_quality", 2)), 0, 3)
+	var names: Array[String] = ["Низкая (Макс. FPS)", "Средняя (Тени)", "Высокая (Фонари)", "Ультра (Макс. детали)"]
 	return "Графика: " + names[q]
+
+func _msaa_label() -> String:
+	var m: int = clamp(int(GameState.settings.get("msaa_level", 1)), 0, 2)
+	var names: Array[String] = ["ВЫКЛ", "2x MSAA", "4x MSAA"]
+	return "Сглаживание: " + names[m]
+
+func _shadow_label() -> String:
+	var s: int = clamp(int(GameState.settings.get("shadow_quality", 2)), 0, 3)
+	var names: Array[String] = ["ВЫКЛ", "Низкие", "Высокие", "Ультра"]
+	return "Качество теней: " + names[s]
+
+func _fps_label() -> String:
+	var f: int = int(GameState.settings.get("fps_cap", 60))
+	return "Лимит FPS: " + ("Без лимита" if f <= 0 else str(f))
+
+func _weather_label() -> String:
+	var w: int = clamp(int(GameState.settings.get("weather_mode", 0)), 0, 5)
+	var names: Array[String] = ["Авто-цикл", "Ясный день", "Степная пыль", "Дождь/облачно", "Закат", "Ночь"]
+	return "Погода и время: " + names[w]
+
+func _control_scheme_label() -> String:
+	var c: int = clamp(int(GameState.settings.get("control_scheme", 0)), 0, 2)
+	var names: Array[String] = ["Кнопки", "Джойстик", "Наклон (Гироскоп)"]
+	return "Схема управления: " + names[c]
+
+func _lang_label() -> String:
+	var l: String = str(GameState.settings.get("language", "ru"))
+	return "Язык: " + ("Қазақша" if l == "kk" else ("English" if l == "en" else "Русский"))
+
+func _units_label() -> String:
+	return "Единицы скорости: " + ("mph" if str(GameState.settings.get("speed_units", "kmh")) == "mph" else "км/ч")
 
 func _auto_cam_label() -> String:
 	return "Авто-камера за авто: " + ("ВКЛ" if bool(GameState.settings.get("auto_center_cam", true)) else "ВЫКЛ")
