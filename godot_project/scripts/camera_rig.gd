@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 	var inv_y: float = -1.0 if bool(GameState.settings.get("invert_y", false)) else 1.0
 	if GameState.cam_orbit_delta.length_squared() > 0.0:
 		GameState.cam_yaw_offset -= GameState.cam_orbit_delta.x * sens
-		GameState.cam_pitch = clamp(GameState.cam_pitch + GameState.cam_orbit_delta.y * sens * inv_y, 0.08, 0.96)
+		GameState.cam_pitch = clamp(GameState.cam_pitch + GameState.cam_orbit_delta.y * sens * inv_y, -0.52, 1.15)
 		GameState.cam_orbit_delta = Vector2.ZERO
 		GameState.cam_user_timer = 2.8
 
@@ -61,17 +61,19 @@ func _process(delta: float) -> void:
 	else:
 		target_pos = GameState.player_position
 		cam_yaw = GameState.cam_yaw_offset
-		dist = 6.8
-		focus_h = 1.75
+		dist = 4.1 if GameState.inside_building_id != "" else 6.8
+		focus_h = 1.65 if GameState.inside_building_id != "" else 1.75
 
 	var horiz: float = cos(GameState.cam_pitch) * dist
 	var vert: float = sin(GameState.cam_pitch) * dist + focus_h
+	var max_h: float = 4.35 if GameState.inside_building_id != "" else 999.0
 	var desired := Vector3(
 		target_pos.x - sin(cam_yaw) * horiz,
-		max(1.3, target_pos.y + vert),
+		clamp(target_pos.y + vert, 0.45, max_h),
 		target_pos.z - cos(cam_yaw) * horiz
 	)
-	var look_pt := Vector3(target_pos.x, target_pos.y + focus_h, target_pos.z)
+	var look_up_lift: float = max(0.0, -GameState.cam_pitch) * 3.2
+	var look_pt := Vector3(target_pos.x, target_pos.y + focus_h + look_up_lift, target_pos.z)
 
 	smooth_pos = smooth_pos.lerp(desired, 1.0 - exp(-11.0 * delta))
 	smooth_target = smooth_target.lerp(look_pt, 1.0 - exp(-15.0 * delta))

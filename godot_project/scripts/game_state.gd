@@ -146,6 +146,17 @@ var inventory: Array[Dictionary] = []
 var sms_messages: Array[Dictionary] = []
 var unread_sms: int = 0
 
+# Interior & Building entry state
+var inside_building_id: String = ""
+var exterior_return_pos: Vector3 = Vector3.ZERO
+var interior_bounds: Rect2 = Rect2() # x, z min/size of active interior room
+var active_dialogue_npc_id: String = ""
+signal interior_changed(building_id: String)
+signal dialogue_requested(npc_id: String)
+signal quests_changed()
+signal hud_layout_changed()
+signal anticheat_triggered(reason: String)
+
 # Settings (persisted)
 var settings: Dictionary = {
 	"graphics_quality": 2, # 0=Low, 1=Medium, 2=High
@@ -155,6 +166,7 @@ var settings: Dictionary = {
 	"invert_y": false,
 	"auto_center_cam": true,
 	"traffic_enabled": true,
+	"hud_offsets": {}, # control_id -> {"x": float, "y": float}
 }
 
 # Shared touch / keyboard inputs
@@ -176,25 +188,35 @@ var cam_user_timer: float = 0.0
 
 var building_colliders: Array[Dictionary] = []
 
+var food_catalog: Array[Dictionary] = [
+	{"id": "baursak", "name": "Бауырсақ (порция)", "price": 600, "hp": 25.0, "stam": 25.0, "nitro": 0.0, "rarity": "green", "desc": "Свежие горячие бауырсаки. +25% здоровья и бодрости."},
+	{"id": "samsa", "name": "Самса с мясом", "price": 900, "hp": 40.0, "stam": 35.0, "nitro": 0.0, "rarity": "green", "desc": "Хрустящая самса из тандыра. +40% здоровья и +35% стамины."},
+	{"id": "tea_kymyz", "name": "Шай / Қымыз", "price": 700, "hp": 25.0, "stam": 70.0, "nitro": 0.0, "rarity": "cyan", "desc": "Освежающий қымыз или горячий чай. +25% здоровья, +70% стамины."},
+	{"id": "doner", "name": "Донер классический", "price": 1500, "hp": 55.0, "stam": 45.0, "nitro": 0.0, "rarity": "green", "desc": "Сочный донер с мясом. +55% здоровья и +45% стамины."},
+	{"id": "beshbarmak", "name": "Бешбармақ", "price": 2800, "hp": 100.0, "stam": 65.0, "nitro": 0.0, "rarity": "gold", "desc": "Национальное блюдо! Восстанавливает 100% здоровья и 65% сил."},
+	{"id": "energy", "name": "Gorilla Energy", "price": 1100, "hp": 0.0, "stam": 100.0, "nitro": 100.0, "rarity": "cyan", "desc": "Восстанавливает 100% стамины и нитро."},
+]
+
 var pois: Array[Dictionary] = [
-	{"id": "baiterek", "name": "Байтерек", "short": "Байтерек", "cat": "landmark", "pos": Vector3(0, 0, 0), "spawn": Vector3(0, 0, 28), "radius": 28.0, "color": Color(0.98, 0.78, 0.16), "desc": "Символ столицы с золотой сферой и фонтанами. Сделай фото для соцсетей и получи бонус ₸."},
-	{"id": "autosalon", "name": "Автосалон KZ Motors", "short": "Автосалон", "cat": "shop", "pos": Vector3(30, 0, 82), "spawn": Vector3(30, 0, 64), "radius": 26.0, "color": Color(0.22, 0.88, 0.98), "desc": "Покупка первого авто (Приора, Camry 70, G-Class, GT Coupe) или аренда каршеринга."},
-	{"id": "khanshatyr", "name": "Хан Шатыр", "short": "Хан Шатыр", "cat": "landmark", "pos": Vector3(0, 0, -156), "spawn": Vector3(0, 0, -120), "radius": 34.0, "color": Color(0.28, 0.74, 1.0), "desc": "Знаменитый прозрачный шатёр! Отдых, восстановление здоровья, нитро и энергетики."},
-	{"id": "pcclub", "name": "ПК-клуб CYBER KZ", "short": "ПК-клуб", "cat": "club", "pos": Vector3(-90, 0, -30), "spawn": Vector3(-60, 0, -30), "radius": 24.0, "color": Color(0.08, 0.92, 0.96), "desc": "Неоновый киберклуб 24/7. Турниры CS2 за ₸ и покупка антирадара (-50% к штрафам)."},
-	{"id": "trc", "name": "ТРЦ MEGA PARK", "short": "ТРЦ MEGA", "cat": "shop", "pos": Vector3(90, 0, -30), "spawn": Vector3(60, 0, -30), "radius": 26.0, "color": Color(0.68, 0.56, 1.0), "desc": "Тюнинг двигателя, перекраска, неон, ремкомплекты, донеры и энергетики."},
-	{"id": "vipclub", "name": "VIP-клуб ALMATY NIGHT", "short": "VIP-клуб", "cat": "club", "pos": Vector3(-90, 0, 90), "spawn": Vector3(-60, 0, 90), "radius": 25.0, "color": Color(0.98, 0.36, 0.72), "desc": "Ночной лаунж. Контракты на опасную арену и помощь по связям со штрафами."},
-	{"id": "cson", "name": "ЦОН (Оплата штрафов)", "short": "ЦОН", "cat": "service", "pos": Vector3(30, 0, 30), "spawn": Vector3(22, 0, 12), "radius": 18.0, "color": Color(0.28, 0.92, 0.54), "desc": "Госуслуги: оплачивай штрафы Сергек со скидкой 50% и снимай розыск полиции."},
-	{"id": "arena", "name": "Опасная Арена ДАЛА", "short": "Арена ДАЛА", "cat": "arena", "pos": Vector3(165, 0, 145), "spawn": Vector3(125, 0, 120), "radius": 44.0, "color": Color(1.0, 0.54, 0.18), "desc": "Подпольная арена с огненными ловушками. Собери 8 сфер за 60 сек и забери 150 000 ₸!"},
+	{"id": "baiterek", "name": "Байтерек", "short": "Байтерек", "cat": "landmark", "pos": Vector3(0, 0, 0), "spawn": Vector3(0, 0, 28), "radius": 28.0, "color": Color(0.98, 0.78, 0.16), "enterable": false, "desc": "Символ столицы с золотой сферой и фонтанами. Сделай фото для соцсетей и получи бонус ₸."},
+	{"id": "duken", "name": "Магазин «Дүкен 24/7»", "short": "Дүкен (Еда)", "cat": "shop", "pos": Vector3(-30, 0, 30), "spawn": Vector3(-16, 0, 30), "radius": 17.0, "color": Color(0.32, 0.94, 0.46), "enterable": true, "desc": "Продуктовый магазин: свежие бауырсаки, самса, бешбармақ, донеры и напитки."},
+	{"id": "autosalon", "name": "Автосалон KZ Motors", "short": "Автосалон", "cat": "shop", "pos": Vector3(30, 0, 82), "spawn": Vector3(30, 0, 64), "radius": 26.0, "color": Color(0.22, 0.88, 0.98), "enterable": false, "desc": "Покупка первого авто (Приора, Camry 70, G-Class, GT Coupe) или аренда каршеринга."},
+	{"id": "khanshatyr", "name": "Хан Шатыр", "short": "Хан Шатыр", "cat": "landmark", "pos": Vector3(0, 0, -156), "spawn": Vector3(0, 0, -120), "radius": 34.0, "color": Color(0.28, 0.74, 1.0), "enterable": false, "desc": "Знаменитый прозрачный шатёр! Фото-точка и отдых на площади."},
+	{"id": "pcclub", "name": "ПК-клуб CYBER KZ", "short": "ПК-клуб", "cat": "club", "pos": Vector3(-90, 0, -30), "spawn": Vector3(-60, 0, -30), "radius": 24.0, "color": Color(0.08, 0.92, 0.96), "enterable": true, "desc": "Неоновый киберклуб 24/7. Внутри Арман и Данияр: турниры CS2, задания и антирадар."},
+	{"id": "trc", "name": "ТРЦ MEGA PARK", "short": "ТРЦ MEGA", "cat": "shop", "pos": Vector3(90, 0, -30), "spawn": Vector3(60, 0, -30), "radius": 26.0, "color": Color(0.68, 0.56, 1.0), "enterable": true, "desc": "Торговый центр: тюнинг двигателя, перекраска, неон, ремкомплекты и квесты механика."},
+	{"id": "vipclub", "name": "VIP-клуб ALMATY NIGHT", "short": "VIP-клуб", "cat": "club", "pos": Vector3(-90, 0, 90), "spawn": Vector3(-60, 0, 90), "radius": 25.0, "color": Color(0.98, 0.36, 0.72), "enterable": true, "desc": "Ночной лаунж. Внутри Тимур: VIP-контракты и снятие штрафов по связям."},
+	{"id": "cson", "name": "ЦОН (Госуслуги)", "short": "ЦОН", "cat": "service", "pos": Vector3(30, 0, 30), "spawn": Vector3(22, 0, 12), "radius": 18.0, "color": Color(0.28, 0.92, 0.54), "enterable": true, "desc": "Госуслуги: оплачивай штрафы Сергек со скидкой 50% и бери городские поручения."},
+	{"id": "arena", "name": "Опасная Арена ДАЛА", "short": "Арена ДАЛА", "cat": "arena", "pos": Vector3(165, 0, 145), "spawn": Vector3(125, 0, 120), "radius": 44.0, "color": Color(1.0, 0.54, 0.18), "enterable": false, "desc": "Подпольная арена с огненными ловушками. Собери 8 сфер за 60 сек и забери 150 000 ₸!"},
 ]
 
 var missions: Array[Dictionary] = [
 	{"title": "ГЛАВА 1", "desc": "Сделай фото у Байтерека (+10 000 ₸)", "poi": "baiterek"},
 	{"title": "ГЛАВА 2", "desc": "Купи или арендуй авто в Автосалоне", "poi": "autosalon"},
-	{"title": "ГЛАВА 3", "desc": "Доезжай до ПК-клуба CYBER KZ к Арману", "poi": "pcclub"},
-	{"title": "ГЛАВА 4", "desc": "Сделай тюнинг авто в ТРЦ MEGA PARK", "poi": "trc"},
-	{"title": "ГЛАВА 5", "desc": "Зайди в VIP-клуб ALMATY NIGHT за контрактом", "poi": "vipclub"},
+	{"title": "ГЛАВА 3", "desc": "Зайди в ПК-клуб CYBER KZ к Арману", "poi": "pcclub"},
+	{"title": "ГЛАВА 4", "desc": "Зайди в ТРЦ MEGA PARK к механику", "poi": "trc"},
+	{"title": "ГЛАВА 5", "desc": "Зайди в VIP-клуб ALMATY NIGHT к Тимуру", "poi": "vipclub"},
 	{"title": "ФИНАЛ", "desc": "Победи на Опасной Арене ДАЛА!", "poi": "arena"},
-	{"title": "СВОБОДНАЯ ИГРА", "desc": "Весь город твой! Гоняй, фоткайся и покоряй арены.", "poi": "arena"},
+	{"title": "СВОБОДНАЯ ИГРА", "desc": "Весь город твой! Выполняй квесты разных НПС и гоняй.", "poi": "arena"},
 ]
 
 func _ready() -> void:
@@ -205,12 +227,12 @@ func _init_defaults() -> void:
 	inventory = [
 		{"id": "phone", "name": "Смартфон KZ", "cat": "doc", "desc": "Навигатор 2ГИС, Сергек, Чит-коды, SMS, Kaspi", "qty": 1, "usable": false, "rarity": "gold"},
 		{"id": "kaspi_card", "name": "Карта Kaspi Gold", "cat": "doc", "desc": "Основной счёт в тенге для покупок и оплаты штрафов", "qty": 1, "usable": false, "rarity": "red"},
-		{"id": "energy", "name": "Gorilla Energy", "cat": "consumable", "desc": "Восстанавливает 100% стамины и нитро", "qty": 2, "usable": true, "rarity": "cyan"},
-		{"id": "doner", "name": "Донер классический", "cat": "consumable", "desc": "Восстанавливает 50% здоровья и бодрости", "qty": 1, "usable": true, "rarity": "green"},
+		{"id": "energy", "name": "Gorilla Energy", "cat": "consumable", "desc": "Восстанавливает 100% стамины и нитро", "qty": 1, "usable": true, "rarity": "cyan"},
+		{"id": "baursak", "name": "Бауырсақ (порция)", "cat": "consumable", "desc": "Свежие бауырсаки. +25% здоровья и бодрости.", "qty": 1, "usable": true, "rarity": "green"},
 		{"id": "bus_pass", "name": "Проездной ONAY", "cat": "doc", "desc": "Помогает добраться по городу, пока нет своей машины", "qty": 1, "usable": false, "rarity": "blue"},
 	]
 	sms_messages = [
-		{"from": "Арман (CYBER KZ)", "text": "Брат, салам! Ты в центре у Байтерека. Машины пока нет — сделай фото на площади для бонуса 10 000 ₸, потом загляни в Автосалон рядом и возьми тачку!", "time": "07:28"},
+		{"from": "Арман (CYBER KZ)", "text": "Брат, салам! Ты в центре у Байтерека. Машины пока нет — сделай фото на площади для бонуса 10 000 ₸, загляни в магазин Дүкен за едой и в Автосалон за тачкой!", "time": "07:28"},
 		{"from": "KZ Motors", "text": "Акция для новичков! ВАЗ 2170 Приора всего 15 000 ₸, или аренда каршеринга через телефон от 4 000 ₸.", "time": "07:30"},
 		{"from": "Служба Сергек", "text": "Соблюдайте скоростной режим! Оплата штрафов в первые дни со скидкой 50% в приложении или ЦОН.", "time": "07:32"},
 	]
@@ -466,30 +488,33 @@ func add_item(item_id: String, name_str: String, desc_str: String, qty: int = 1,
 	})
 	inventory_changed.emit()
 
+func buy_food(food_id: String) -> bool:
+	for f in food_catalog:
+		if str(f["id"]) == food_id:
+			var price: int = int(f["price"])
+			if not spend_money(price):
+				return false
+			add_item(food_id, str(f["name"]), str(f["desc"]), 1, true, "consumable", str(f["rarity"]))
+			toast_requested.emit("Куплено: %s (-%s ₸)" % [str(f["name"]), fmt_kzt(price)], Color(0.32, 0.96, 0.56))
+			return true
+	return false
+
 func use_item(item_id: String) -> void:
-	if item_id == "energy":
-		for it in inventory:
-			if str(it["id"]) == "energy" and int(it["qty"]) > 0:
-				it["qty"] = int(it["qty"]) - 1
-				nitro = 100.0
-				player_stamina = 100.0
-				sfx_requested.emit("powerup")
-				toast_requested.emit("Gorilla Energy! Стамина и нитро 100%", Color(0.20, 0.90, 1.0))
-				inventory_changed.emit()
-				stats_changed.emit()
-				return
-	elif item_id == "doner":
-		for it in inventory:
-			if str(it["id"]) == "doner" and int(it["qty"]) > 0:
-				it["qty"] = int(it["qty"]) - 1
-				player_health = min(100.0, player_health + 50.0)
-				player_stamina = min(100.0, player_stamina + 40.0)
-				sfx_requested.emit("powerup")
-				toast_requested.emit("Донер съеден! Здоровье восстановлено", Color(0.32, 0.96, 0.56))
-				inventory_changed.emit()
-				stats_changed.emit()
-				return
-	elif item_id == "repair":
+	for f in food_catalog:
+		if str(f["id"]) == item_id:
+			for it in inventory:
+				if str(it["id"]) == item_id and int(it["qty"]) > 0:
+					it["qty"] = int(it["qty"]) - 1
+					player_health = min(100.0, player_health + float(f["hp"]))
+					player_stamina = min(100.0, player_stamina + float(f["stam"]))
+					if float(f["nitro"]) > 0.0:
+						nitro = min(100.0, nitro + float(f["nitro"]))
+					sfx_requested.emit("powerup")
+					toast_requested.emit("%s использован!" % str(f["name"]), Color(0.32, 0.96, 0.56))
+					inventory_changed.emit()
+					stats_changed.emit()
+					return
+	if item_id == "repair":
 		if not has_any_car():
 			toast_requested.emit("Сначала купи или арендуй машину!", Color(1.0, 0.65, 0.25))
 			return
@@ -504,6 +529,56 @@ func use_item(item_id: String) -> void:
 				return
 	elif item_id == "car_key" or item_id == "rental_key":
 		summon_car_near_player()
+
+var interior_spawns: Dictionary = {
+	"duken": {"pos": Vector3(600.0, 0.0, 6.5), "bounds": Rect2(591.0, -8.5, 18.0, 17.0)},
+	"pcclub": {"pos": Vector3(660.0, 0.0, 7.5), "bounds": Rect2(649.0, -9.5, 22.0, 19.0)},
+	"trc": {"pos": Vector3(720.0, 0.0, 9.5), "bounds": Rect2(706.0, -11.5, 28.0, 23.0)},
+	"vipclub": {"pos": Vector3(780.0, 0.0, 8.0), "bounds": Rect2(768.0, -10.0, 24.0, 20.0)},
+	"cson": {"pos": Vector3(840.0, 0.0, 6.5), "bounds": Rect2(830.0, -8.5, 20.0, 17.0)},
+}
+
+# Multi-NPC quest state: quest_id -> "available" | "active" | "done"
+var npc_quests: Dictionary = {
+	"q_duken_delivery": "available",
+	"q_cyber_tourney": "available",
+	"q_trc_tune": "available",
+	"q_vip_night": "available",
+	"q_cson_civic": "available",
+	"q_baiterek_photo": "available",
+}
+
+func enter_building(building_id: String) -> bool:
+	if not interior_spawns.has(building_id):
+		return false
+	if in_vehicle:
+		in_vehicle = false
+		mode_changed.emit(false)
+	exterior_return_pos = player_position
+	inside_building_id = building_id
+	var cfg: Dictionary = interior_spawns[building_id]
+	interior_bounds = cfg["bounds"]
+	player_position = cfg["pos"]
+	player_yaw = PI
+	cam_yaw_offset = PI
+	cam_pitch = 0.22
+	grant_teleport_grace(1.5)
+	interior_changed.emit(building_id)
+	sfx_requested.emit("click")
+	var p: Dictionary = get_poi_by_id(building_id)
+	toast_requested.emit("Вы вошли: %s" % str(p["name"]), Color(0.38, 0.90, 1.0))
+	return true
+
+func exit_building() -> void:
+	if inside_building_id == "":
+		return
+	inside_building_id = ""
+	player_position = exterior_return_pos
+	cam_yaw_offset = player_yaw
+	grant_teleport_grace(1.5)
+	interior_changed.emit("")
+	sfx_requested.emit("click")
+	toast_requested.emit("Вы вышли на улицу", Color(0.84, 0.92, 1.0))
 
 func take_landmark_photo(poi_id: String, reward: int = 10000) -> void:
 	if poi_id in photos_taken:
@@ -607,6 +682,8 @@ func get_poi_by_id(id: String) -> Dictionary:
 func start_new_game(slot: int = 0) -> void:
 	current_save_slot = slot
 	money_kzt = 12000
+	_sync_shadow()
+	grant_teleport_grace(2.5)
 	fines_kzt = 0
 	fine_history.clear()
 	wanted_stars = 0
@@ -689,12 +766,24 @@ func get_save_summary(slot: int) -> String:
 	var car_lbl: String = "Есть авто" if bool(parsed.get("owns_car", false)) else ("Каршеринг" if bool(parsed.get("is_rental_car", false)) else "Пешком")
 	return "Глава %d  •  %s ₸  •  %s  •  %s" % [m_idx + 1, fmt_kzt(money), car_lbl, str(parsed.get("saved_at", ""))]
 
+func _compute_save_sig(d: Dictionary) -> String:
+	var payload: String = "%d|%d|%d|%s|%d|%d|%s" % [
+		int(d.get("money_kzt", 0)),
+		int(d.get("fines_kzt", 0)),
+		int(d.get("mission_index", 0)),
+		str(d.get("car_model_id", "")),
+		int(d.get("engine_level", 1)),
+		int(d.get("arena_wins", 0)),
+		_AC_SECRET
+	]
+	return payload.sha256_text()
+
 func save_game(slot: int, silent: bool = false) -> void:
 	current_save_slot = slot
 	var dt: Dictionary = Time.get_datetime_dict_from_system()
 	var data: Dictionary = {
 		"saved_at": "%02d.%02d %02d:%02d" % [int(dt["day"]), int(dt["month"]), int(dt["hour"]), int(dt["minute"])],
-		"money_kzt": money_kzt,
+		"money_kzt": _shadow_money ^ _ac_salt,
 		"fines_kzt": fines_kzt,
 		"mission_index": mission_index,
 		"gps_target_id": gps_target_id,
@@ -718,7 +807,9 @@ func save_game(slot: int, silent: bool = false) -> void:
 		"px": player_position.x, "pz": player_position.z, "pyaw": player_yaw,
 		"cx": car_position.x, "cz": car_position.z, "cyaw": car_yaw,
 		"inventory": inventory,
+		"npc_quests": npc_quests,
 	}
+	data["_sig"] = _compute_save_sig(data)
 	var f: FileAccess = FileAccess.open(get_save_path(slot), FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(data))
@@ -735,8 +826,14 @@ func load_game(slot: int) -> bool:
 	var d = JSON.parse_string(f.get_as_text())
 	if typeof(d) != TYPE_DICTIONARY:
 		return false
+	if d.has("_sig") and str(d["_sig"]) != _compute_save_sig(d):
+		anticheat_strikes += 1
+		toast_requested.emit("Античит: сохранение повреждено или изменено!", Color(1.0, 0.25, 0.30))
+		return false
 	current_save_slot = slot
 	money_kzt = int(d.get("money_kzt", 12000))
+	_sync_shadow()
+	grant_teleport_grace(2.5)
 	fines_kzt = int(d.get("fines_kzt", 0))
 	mission_index = int(d.get("mission_index", 0))
 	gps_target_id = str(d.get("gps_target_id", "baiterek"))

@@ -58,6 +58,9 @@ func _ready() -> void:
 	var npc_mgr := preload("res://scripts/npc_manager.gd").new()
 	add_child(npc_mgr)
 
+	var interior_mgr := preload("res://scripts/interior_builder.gd").new()
+	add_child(interior_mgr)
+
 	var sergek_mgr := preload("res://scripts/sergek_manager.gd").new()
 	add_child(sergek_mgr)
 
@@ -77,6 +80,9 @@ func _ready() -> void:
 	hud.arena_manager = arena_manager
 	hud.phone_ui = phone_ui
 	hud.menu_ui = menu_ui
+	hud.npc_manager = npc_mgr
+	hud.interior_builder = interior_mgr
+	menu_ui.hud_controller = hud
 	add_child(hud)
 
 	GameState.settings_changed.connect(_apply_graphics_settings)
@@ -113,12 +119,12 @@ func _setup_environment() -> void:
 func _apply_graphics_settings() -> void:
 	var q: int = int(GameState.settings.get("graphics_quality", 2))
 	sun_light.shadow_enabled = (q >= 1)
-	sun_light.directional_shadow_max_distance = 240.0 if q == 2 else 130.0
+	sun_light.directional_shadow_max_distance = 140.0 if q == 2 else 85.0
 	world_env.environment.glow_enabled = (q >= 1)
 	world_env.environment.fog_enabled = (q >= 1)
 	sky_mat.set_shader_parameter("cloud_density", 0.56 if q == 2 else (0.34 if q == 1 else 0.0))
 	for l in lamp_lights:
-		l.visible = (q >= 2) and GameState.is_night_time()
+		l.visible = (q >= 1) and GameState.is_night_time()
 
 func _process(delta: float) -> void:
 	elapsed += delta
@@ -139,9 +145,9 @@ func _update_dynamic_day_night() -> void:
 	var sunset_f: float = clamp(1.0 - abs(sun_elev - 0.08) / 0.26, 0.0, 1.0)
 	var night_f: float = clamp(1.0 - (sun_elev + 0.16) / 0.34, 0.0, 1.0)
 
-	var sky_top: Color = Color(0.015, 0.025, 0.09).lerp(Color(0.06, 0.34, 0.78), day_f).lerp(Color(0.20, 0.11, 0.36), sunset_f * 0.62)
-	var sky_hor: Color = Color(0.05, 0.08, 0.19).lerp(Color(0.70, 0.87, 0.99), day_f).lerp(Color(0.99, 0.48, 0.20), sunset_f * 0.85)
-	var sun_col: Color = Color(0.45, 0.58, 0.88).lerp(Color(1.0, 0.96, 0.86), day_f).lerp(Color(1.0, 0.58, 0.26), sunset_f * 0.85)
+	var sky_top: Color = Color(0.04, 0.07, 0.18).lerp(Color(0.06, 0.34, 0.78), day_f).lerp(Color(0.20, 0.11, 0.36), sunset_f * 0.62)
+	var sky_hor: Color = Color(0.11, 0.16, 0.34).lerp(Color(0.70, 0.87, 0.99), day_f).lerp(Color(0.99, 0.48, 0.20), sunset_f * 0.85)
+	var sun_col: Color = Color(0.64, 0.76, 1.0).lerp(Color(1.0, 0.96, 0.86), day_f).lerp(Color(1.0, 0.58, 0.26), sunset_f * 0.85)
 
 	sky_mat.set_shader_parameter("sky_top_color", sky_top)
 	sky_mat.set_shader_parameter("sky_horizon_color", sky_hor)
@@ -150,25 +156,28 @@ func _update_dynamic_day_night() -> void:
 	sky_mat.set_shader_parameter("sunset_factor", sunset_f)
 
 	sun_light.light_color = sun_col
-	sun_light.light_energy = lerp(0.28, 1.38, day_f)
+	sun_light.light_energy = lerp(0.58, 1.38, day_f)
 	var env: Environment = world_env.environment
-	env.ambient_light_color = Color(0.14, 0.19, 0.34).lerp(Color(0.58, 0.68, 0.82), day_f).lerp(Color(0.68, 0.42, 0.32), sunset_f * 0.35)
-	env.ambient_light_energy = lerp(0.42, 0.72, day_f)
+	env.ambient_light_color = Color(0.28, 0.36, 0.58).lerp(Color(0.58, 0.68, 0.82), day_f).lerp(Color(0.68, 0.42, 0.32), sunset_f * 0.35)
+	env.ambient_light_energy = lerp(0.82, 0.76, day_f)
+	env.tonemap_exposure = lerp(1.18, 1.05, day_f)
 	env.fog_light_color = sky_hor
-	env.fog_density = lerp(0.0020, 0.0030, sunset_f * 0.5 + night_f * 0.5)
+	env.fog_density = lerp(0.0014, 0.0022, sunset_f * 0.5 + night_f * 0.3)
 
-	var win_em: float = lerp(0.18, 1.45, night_f + sunset_f * 0.48)
+	var win_em: float = lerp(0.22, 1.85, night_f + sunset_f * 0.48)
 	for gm in glass_mats:
 		gm.set_shader_parameter("emission_strength", win_em)
 
-	var lamp_power: float = lerp(0.45, 2.35, night_f + sunset_f * 0.4)
+	var lamp_power: float = lerp(0.55, 2.65, night_f + sunset_f * 0.4)
 	for lm in night_lamp_mats:
-		lm.albedo_color = Color(1.0, 0.88, 0.58) * lamp_power
+		lm.albedo_color = Color(1.0, 0.90, 0.62) * lamp_power
 
-	var show_lights: bool = int(GameState.settings.get("graphics_quality", 2)) >= 2 and (night_f > 0.25 or sunset_f > 0.35)
+	var show_lights: bool = int(GameState.settings.get("graphics_quality", 2)) >= 1 and (night_f > 0.20 or sunset_f > 0.35)
+	var active_p: Vector3 = GameState.get_active_position()
 	for l in lamp_lights:
-		l.visible = show_lights
-		l.light_energy = lerp(0.0, 2.2, clamp(night_f + sunset_f * 0.45, 0.0, 1.0))
+		var near_player: bool = active_p.distance_squared_to(l.position) < 9500.0
+		l.visible = show_lights and near_player
+		l.light_energy = lerp(0.0, 2.6, clamp(night_f + sunset_f * 0.45, 0.0, 1.0))
 
 func _build_gps_beacon() -> void:
 	gps_beacon = MeshInstance3D.new()
@@ -249,6 +258,20 @@ func _neon_mat(col: Color, intensity: float = 1.65) -> ShaderMaterial:
 	m.set_shader_parameter("intensity", intensity)
 	return m
 
+func _add_multimesh(mesh: Mesh, mat: Material, transforms: Array[Transform3D], shadow: bool = false) -> MultiMeshInstance3D:
+	var mmi := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mmi
+
 func _build_terrain_and_roads() -> void:
 	# Vast golden-green Kazakh steppe
 	var steppe_mat := ShaderMaterial.new()
@@ -266,7 +289,7 @@ func _build_terrain_and_roads() -> void:
 	lawn_mat.set_shader_parameter("tile_scale", 24.0)
 	_add_box(Vector3(0, -0.44, 0), Vector3(360, 1.0, 360), Color.WHITE, false, false, lawn_mat)
 
-	# Paved city block sidewalks with curb border
+	# Paved city block sidewalks batched via MultiMeshInstance3D
 	var plaza_mat := ShaderMaterial.new()
 	plaza_mat.shader = plaza_shader
 	plaza_mat.set_shader_parameter("scale_uv", Vector2(14.0, 14.0))
@@ -274,12 +297,18 @@ func _build_terrain_and_roads() -> void:
 	curb_mat.albedo_color = Color(0.44, 0.47, 0.52)
 	curb_mat.roughness = 0.85
 
+	var curb_xf: Array[Transform3D] = []
+	var plaza_xf: Array[Transform3D] = []
 	for bx in [-150, -90, -30, 30, 90, 150]:
 		for bz in [-150, -90, -30, 30, 90, 150]:
-			_add_box(Vector3(bx, 0.04, bz), Vector3(44.2, 0.10, 44.2), Color.WHITE, false, false, curb_mat)
-			_add_box(Vector3(bx, 0.095, bz), Vector3(42.8, 0.04, 42.8), Color.WHITE, false, false, plaza_mat)
+			curb_xf.append(Transform3D(Basis(), Vector3(bx, 0.04, bz)))
+			plaza_xf.append(Transform3D(Basis(), Vector3(bx, 0.095, bz)))
+	var curb_mesh := BoxMesh.new(); curb_mesh.size = Vector3(44.2, 0.10, 44.2)
+	var plaza_mesh := BoxMesh.new(); plaza_mesh.size = Vector3(42.8, 0.04, 42.8)
+	_add_multimesh(curb_mesh, curb_mat, curb_xf)
+	_add_multimesh(plaza_mesh, plaza_mat, plaza_xf)
 
-	# Road segments split cleanly between intersections (zero Z-fighting!)
+	# Road segments batched via MultiMeshInstance3D (zero Z-fighting, minimal draw calls!)
 	var road_mat_z := ShaderMaterial.new()
 	road_mat_z.shader = asphalt_shader
 	road_mat_z.set_shader_parameter("dashed_z", true)
@@ -294,14 +323,22 @@ func _build_terrain_and_roads() -> void:
 	cross_mat.shader = asphalt_shader
 	cross_mat.set_shader_parameter("is_intersection", true)
 
+	var cross_xf: Array[Transform3D] = []
+	var rz_xf: Array[Transform3D] = []
+	var rx_xf: Array[Transform3D] = []
 	for c in GameState.ROAD_COORDS:
-		# Intersections with crisp zebra crosswalks
 		for d in GameState.ROAD_COORDS:
-			_add_box(Vector3(c, 0.048, d), Vector3(16.0, 0.08, 16.0), Color.WHITE, false, false, cross_mat)
-		# Segments between intersections
+			cross_xf.append(Transform3D(Basis(), Vector3(c, 0.048, d)))
 		for s in [-150.0, -90.0, -30.0, 30.0, 90.0, 150.0]:
-			_add_box(Vector3(c, 0.046, s), Vector3(16.0, 0.08, 44.0), Color.WHITE, false, false, road_mat_z)
-			_add_box(Vector3(s, 0.046, c), Vector3(44.0, 0.08, 16.0), Color.WHITE, false, false, road_mat_x)
+			rz_xf.append(Transform3D(Basis(), Vector3(c, 0.046, s)))
+			rx_xf.append(Transform3D(Basis(), Vector3(s, 0.046, c)))
+
+	var cross_mesh := BoxMesh.new(); cross_mesh.size = Vector3(16.0, 0.08, 16.0)
+	var rz_mesh := BoxMesh.new(); rz_mesh.size = Vector3(16.0, 0.08, 44.0)
+	var rx_mesh := BoxMesh.new(); rx_mesh.size = Vector3(44.0, 0.08, 16.0)
+	_add_multimesh(cross_mesh, cross_mat, cross_xf)
+	_add_multimesh(rz_mesh, road_mat_z, rz_xf)
+	_add_multimesh(rx_mesh, road_mat_x, rx_xf)
 
 	# Connector road to Dangerous Arena
 	var plain_road := StandardMaterial3D.new()
@@ -446,28 +483,44 @@ func _build_landmarks() -> void:
 	_add_box(Vector3(-90, 5.8, -30), Vector3(26, 11.6, 20), Color(0.08, 0.10, 0.17), false, true, null, true)
 	_add_box(Vector3(-90, 11.8, -30), Vector3(27.0, 0.8, 21.0), Color.WHITE, false, false, _neon_mat(Color(0.08, 0.94, 1.0)))
 	_add_box(Vector3(-90, 6.2, -19.7), Vector3(20, 2.6, 0.45), Color.WHITE, false, false, _neon_mat(Color(0.92, 0.26, 1.0)))
-	for wx in [-99, -93, -87, -81]:
-		_add_box(Vector3(wx, 2.5, -19.8), Vector3(3.6, 3.2, 0.25), Color.WHITE, false, false, _neon_mat(Color(0.08, 0.82, 1.0)))
-	_add_sign(Vector3(-90, 13.6, -19.5), "CYBER KZ 24/7", Color(0.24, 0.96, 1.0), 0.0, 56, 0.048)
+	_add_box(Vector3(-90, 2.0, -19.6), Vector3(4.2, 3.8, 0.45), Color.WHITE, false, false, showroom_glass)
+	_add_box(Vector3(-90, 4.1, -18.4), Vector3(6.0, 0.45, 3.0), Color(0.12, 0.16, 0.24))
+	for wx in [-99, -94, -86, -81]:
+		_add_box(Vector3(wx, 2.5, -19.8), Vector3(3.2, 3.2, 0.25), Color.WHITE, false, false, _neon_mat(Color(0.08, 0.82, 1.0)))
+	_add_sign(Vector3(-90, 13.6, -19.5), "CYBER KZ 24/7 • ВХОД", Color(0.24, 0.96, 1.0), 0.0, 56, 0.048)
 
 	# === 5. TRC MEGA PARK (90, -30) ===
 	_add_box(Vector3(90, 9.8, -30), Vector3(32, 19.6, 26), Color(0.86, 0.89, 0.94), false, true, null, true)
 	_add_box(Vector3(90, 19.8, -30), Vector3(33.2, 1.2, 27.2), Color.WHITE, false, false, _neon_mat(Color(0.58, 0.34, 1.0)))
 	_add_box(Vector3(90, 8.8, -16.7), Vector3(22, 5.2, 0.45), Color.WHITE, false, false, _neon_mat(Color(0.20, 0.80, 1.0)))
 	_add_box(Vector3(90, 4.0, -13.2), Vector3(16, 0.6, 7.0), Color(0.14, 0.60, 0.92))
+	_add_box(Vector3(90, 2.1, -16.6), Vector3(6.4, 4.2, 0.45), Color.WHITE, false, false, showroom_glass)
+	for px in [83.0, 97.0]:
+		_add_box(Vector3(px, 2.0, -11.0), Vector3(0.7, 4.0, 0.7), Color(0.92, 0.94, 0.98))
 	_add_sign(Vector3(90, 21.8, -16.4), "MEGA PARK • ТЮНИНГ", Color(0.84, 0.72, 1.0), 0.0, 54, 0.048)
 
 	# === 6. VIP CLUB ALMATY NIGHT (-90, 90) ===
 	_add_box(Vector3(-90, 6.8, 90), Vector3(26, 13.6, 24), Color(0.07, 0.07, 0.11), false, true, null, true)
 	_add_box(Vector3(-90, 13.8, 90), Vector3(27.0, 0.9, 25.0), Color.WHITE, false, false, _neon_mat(Color(1.0, 0.24, 0.64)))
 	_add_box(Vector3(-90, 8.6, 77.7), Vector3(16, 2.2, 0.45), Color.WHITE, false, false, _neon_mat(Color(0.72, 0.24, 1.0)))
-	_add_box(Vector3(-73.5, 0.11, 90), Vector3(7.0, 0.08, 4.4), Color(0.76, 0.08, 0.16))
-	_add_sign(Vector3(-90, 15.6, 77.5), "ALMATY NIGHT VIP", Color(1.0, 0.48, 0.82), PI, 52, 0.048)
+	_add_box(Vector3(-90, 2.1, 77.6), Vector3(4.6, 4.0, 0.45), Color.WHITE, false, false, showroom_glass)
+	_add_box(Vector3(-90, 0.11, 74.5), Vector3(4.8, 0.08, 6.2), Color(0.76, 0.08, 0.16))
+	_add_sign(Vector3(-90, 15.6, 77.5), "ALMATY NIGHT VIP • ВХОД", Color(1.0, 0.48, 0.82), PI, 52, 0.048)
 
 	# === 7. CSON FINE TERMINAL (30, 30) ===
 	_add_box(Vector3(30, 3.8, 30), Vector3(14, 7.6, 12), Color(0.86, 0.98, 0.90), false, true, null, true)
 	_add_box(Vector3(30, 7.8, 30), Vector3(14.8, 0.8, 12.8), Color.WHITE, false, false, _neon_mat(Color(0.18, 0.92, 0.48)))
-	_add_sign(Vector3(30, 9.6, 23.6), "ЦОН • ШТРАФЫ", Color(0.36, 0.98, 0.60), PI, 50, 0.042)
+	_add_box(Vector3(30, 2.0, 23.7), Vector3(4.4, 3.8, 0.4), Color.WHITE, false, false, showroom_glass)
+	_add_box(Vector3(30, 4.2, 22.4), Vector3(7.0, 0.45, 2.8), Color(0.12, 0.56, 0.42))
+	_add_sign(Vector3(30, 9.6, 23.6), "ЦОН • ШТРАФЫ • ВХОД", Color(0.36, 0.98, 0.60), PI, 50, 0.042)
+
+	# === 7B. DUKEN 24/7 FOOD STORE (-30, 30) ===
+	_add_box(Vector3(-30, 3.6, 30), Vector3(16, 7.2, 13), Color(0.92, 0.90, 0.84), false, true, null, true)
+	_add_box(Vector3(-30, 7.4, 30), Vector3(16.8, 0.8, 13.8), Color.WHITE, false, false, _neon_mat(Color(0.24, 0.94, 0.46)))
+	_add_box(Vector3(-30, 2.0, 23.2), Vector3(5.2, 3.6, 0.4), Color.WHITE, false, false, showroom_glass)
+	_add_box(Vector3(-30, 4.1, 21.8), Vector3(11.0, 0.5, 3.2), Color(0.14, 0.64, 0.34))
+	_add_box(Vector3(-30, 4.4, 20.3), Vector3(11.0, 0.35, 0.35), Color.WHITE, false, false, _neon_mat(Color(1.0, 0.80, 0.22)))
+	_add_sign(Vector3(-30, 9.2, 23.1), "ДҮКЕН 24/7 • ЕДА", Color(0.36, 1.0, 0.54), PI, 50, 0.044)
 
 	# === 8. DANGEROUS ARENA DALA (165, 145) ===
 	var floor_a := MeshInstance3D.new()
@@ -565,6 +618,13 @@ func _build_trees_and_lamps() -> void:
 	lamp_mat.albedo_color = Color(1.0, 0.90, 0.60)
 	night_lamp_mats.append(lamp_mat)
 
+	var trunk_xf: Array[Transform3D] = []
+	var cone_a_xf: Array[Transform3D] = []
+	var cone_b_xf: Array[Transform3D] = []
+	var pole_xf: Array[Transform3D] = []
+	var arm_xf: Array[Transform3D] = []
+	var head_xf: Array[Transform3D] = []
+
 	var light_count: int = 0
 	for rc in GameState.ROAD_COORDS:
 		for i in range(-140, 141, 44):
@@ -573,43 +633,41 @@ func _build_trees_and_lamps() -> void:
 			if Vector2(rc - 30.0, i - 82.0).length() < 26.0: continue
 			if GameState.ROAD_COORDS.any(func(r): return abs(i - r) < 12.0): continue
 
-			# Multi-tier sculpted pine/spruce tree (no lollipop spheres!)
 			var tx: float = rc + 11.4
-			var trunk := MeshInstance3D.new()
-			var trm := CylinderMesh.new()
-			trm.top_radius = 0.20; trm.bottom_radius = 0.34; trm.height = 2.6
-			trunk.mesh = trm; trunk.material_override = trunk_mat; trunk.position = Vector3(tx, 1.3, i)
-			add_child(trunk)
+			trunk_xf.append(Transform3D(Basis(), Vector3(tx, 1.3, i)))
+			cone_a_xf.append(Transform3D(Basis(), Vector3(tx, 3.2, i)))
+			cone_b_xf.append(Transform3D(Basis().scaled(Vector3(0.78, 0.88, 0.78)), Vector3(tx, 4.9, i)))
+			cone_a_xf.append(Transform3D(Basis().scaled(Vector3(0.50, 0.68, 0.50)), Vector3(tx, 6.4, i)))
 
-			var tier_data: Array = [[2.1, 3.2, 3.2], [1.65, 2.8, 4.9], [1.05, 2.2, 6.4]]
-			for ti in range(tier_data.size()):
-				var td: Array = tier_data[ti]
-				var cone := MeshInstance3D.new()
-				var cm := CylinderMesh.new()
-				cm.top_radius = 0.08; cm.bottom_radius = float(td[0]); cm.height = float(td[1]); cm.radial_segments = 7
-				cone.mesh = cm
-				cone.material_override = pine_a if ti % 2 == 0 else pine_b
-				cone.position = Vector3(tx, float(td[2]), i)
-				cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				add_child(cone)
-
-			# Street lamp with warm head
 			var lx: float = rc - 9.4
-			_add_box(Vector3(lx, 4.1, i + 12), Vector3(0.28, 8.2, 0.28), Color.WHITE, false, false, pole_mat)
-			_add_box(Vector3(lx + 1.0, 8.0, i + 12), Vector3(2.2, 0.24, 0.34), Color.WHITE, false, false, pole_mat)
-			_add_box(Vector3(lx + 1.9, 7.82, i + 12), Vector3(0.75, 0.22, 0.50), Color.WHITE, false, false, lamp_mat)
+			pole_xf.append(Transform3D(Basis(), Vector3(lx, 4.1, i + 12)))
+			arm_xf.append(Transform3D(Basis(), Vector3(lx + 1.0, 8.0, i + 12)))
+			head_xf.append(Transform3D(Basis(), Vector3(lx + 1.9, 7.82, i + 12)))
 
-			# Real night light pools on key central boulevards (capped for mobile FPS!)
-			if abs(rc) <= 60.0 and light_count < 10 and (abs(i) % 88 < 45):
+			# Night light pools on central boulevards (auto-culled by distance in _process)
+			if abs(rc) <= 60.0 and light_count < 8 and (abs(i) % 88 < 45):
 				var om := OmniLight3D.new()
 				om.position = Vector3(lx + 1.9, 7.4, i + 12)
-				om.light_color = Color(1.0, 0.86, 0.58)
-				om.omni_range = 24.0
-				om.light_energy = 2.0
+				om.light_color = Color(1.0, 0.88, 0.64)
+				om.omni_range = 28.0
+				om.light_energy = 2.4
 				om.visible = false
 				add_child(om)
 				lamp_lights.append(om)
 				light_count += 1
+
+	var trm := CylinderMesh.new(); trm.top_radius = 0.20; trm.bottom_radius = 0.34; trm.height = 2.6; trm.radial_segments = 6
+	var cm := CylinderMesh.new(); cm.top_radius = 0.08; cm.bottom_radius = 2.1; cm.height = 3.2; cm.radial_segments = 6
+	var pole_m := BoxMesh.new(); pole_m.size = Vector3(0.28, 8.2, 0.28)
+	var arm_m := BoxMesh.new(); arm_m.size = Vector3(2.2, 0.24, 0.34)
+	var head_m := BoxMesh.new(); head_m.size = Vector3(0.75, 0.22, 0.50)
+
+	_add_multimesh(trm, trunk_mat, trunk_xf)
+	_add_multimesh(cm, pine_a, cone_a_xf)
+	_add_multimesh(cm, pine_b, cone_b_xf)
+	_add_multimesh(pole_m, pole_mat, pole_xf)
+	_add_multimesh(arm_m, pole_mat, arm_xf)
+	_add_multimesh(head_m, lamp_mat, head_xf)
 
 func _build_alatau_mountains() -> void:
 	var mtn_mat := ShaderMaterial.new()

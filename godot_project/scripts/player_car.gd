@@ -154,18 +154,15 @@ func _rebuild_model(model_id: String) -> void:
 	for sx in [-(w_width * 0.34), w_width * 0.34]:
 		_part(Vector3(0.46, 0.18 if not is_suv else 0.24, 0.10), Vector3(sx, hull_y + 0.10, w_len * 0.5 + 0.02), hl_mat)
 
-	# Real headlight beams (enabled at dusk/night)
+	# Single optimized headlight beam (enabled at dusk/night on all quality levels)
 	headlight_beam_l = SpotLight3D.new()
-	headlight_beam_l.position = Vector3(-0.7, hull_y + 0.1, w_len * 0.5 + 0.2)
-	headlight_beam_l.rotation_degrees = Vector3(-6, 180, 0)
-	headlight_beam_l.spot_range = 32.0; headlight_beam_l.spot_angle = 36.0
-	headlight_beam_l.light_color = Color(1.0, 0.95, 0.80); headlight_beam_l.light_energy = 3.2
+	headlight_beam_l.position = Vector3(0.0, hull_y + 0.15, w_len * 0.5 + 0.25)
+	headlight_beam_l.rotation_degrees = Vector3(-8, 180, 0)
+	headlight_beam_l.spot_range = 42.0; headlight_beam_l.spot_angle = 48.0
+	headlight_beam_l.light_color = Color(1.0, 0.96, 0.84); headlight_beam_l.light_energy = 4.2
 	headlight_beam_l.visible = false
 	body_node.add_child(headlight_beam_l)
-
-	headlight_beam_r = headlight_beam_l.duplicate() as SpotLight3D
-	headlight_beam_r.position.x = 0.7
-	body_node.add_child(headlight_beam_r)
+	headlight_beam_r = null
 
 	# Taillights / dynamic brake bar
 	brake_mat = StandardMaterial3D.new()
@@ -256,10 +253,11 @@ func _physics_process(delta: float) -> void:
 	visible = GameState.has_any_car()
 	if not visible:
 		return
-	var night_on: bool = GameState.is_night_time() and int(GameState.settings.get("graphics_quality", 2)) >= 1
+	var night_on: bool = GameState.is_night_time()
 	if headlight_beam_l != null:
 		headlight_beam_l.visible = night_on and GameState.in_vehicle
-		headlight_beam_r.visible = night_on and GameState.in_vehicle
+	if headlight_beam_r != null:
+		headlight_beam_r.visible = false
 	if neon_mesh != null:
 		neon_mesh.visible = GameState.has_neon
 	if not GameState.game_started or GameState.paused:

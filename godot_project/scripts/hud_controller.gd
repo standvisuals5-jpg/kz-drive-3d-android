@@ -5,6 +5,15 @@ var player_char: Node3D
 var arena_manager: Node3D
 var phone_ui: CanvasLayer
 var menu_ui: CanvasLayer
+var npc_manager: Node3D
+var interior_builder: Node3D
+
+var near_npc: Dictionary = {}
+var near_exit: bool = false
+var dialog_panel: PanelContainer
+var dialog_speaker: Label
+var dialog_text: Label
+var dialog_choices: VBoxContainer
 
 var root_ctrl: Control
 var money_lbl: Label
@@ -69,6 +78,15 @@ var inv_use_btn: Button
 var inv_cat: String = "all"
 var selected_item_id: String = ""
 
+# HUD Button Layout Editor
+var layout_edit_mode: bool = false
+var layout_drive_preview: bool = false
+var layout_bar: PanelContainer
+var layout_mode_btn: Button
+var drag_target_id: String = ""
+var hud_controls: Dictionary = {}
+var hud_defaults: Dictionary = {}
+
 func _ready() -> void:
 	layer = 10
 	visible = false
@@ -127,8 +145,19 @@ func _build_hud() -> void:
 	minimap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar_btn.add_child(minimap)
+	var map_badge := Label.new()
+	map_badge.text = "КАРТА"
+	map_badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	map_badge.offset_left = -46; map_badge.offset_top = -18; map_badge.offset_right = -4; map_badge.offset_bottom = -2
+	map_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	map_badge.add_theme_font_size_override("font_size", 9)
+	map_badge.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0, 0.85))
+	map_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar_btn.add_child(map_badge)
 	radar_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("click")
+		if phone_ui != null: phone_ui.visible = false
+		inv_panel.visible = false
 		map_panel.visible = not map_panel.visible
 	)
 	r_vb.add_child(radar_btn)
@@ -194,11 +223,6 @@ func _build_hud() -> void:
 		map_panel.visible = false
 		inv_panel.visible = not inv_panel.visible
 		if inv_panel.visible: _refresh_inventory()
-	))
-	icon_row.add_child(_icon_btn("map", Color(0.10, 0.36, 0.30, 0.92), Color(0.34, 0.92, 0.68, 0.7), func():
-		if phone_ui != null: phone_ui.visible = false
-		inv_panel.visible = false
-		map_panel.visible = not map_panel.visible
 	))
 	icon_row.add_child(_icon_btn("pause", Color(0.08, 0.12, 0.20, 0.92), Color(1, 1, 1, 0.35), func():
 		GameState.sfx_requested.emit("click")
@@ -282,11 +306,21 @@ func _build_hud() -> void:
 
 	interact_btn = Button.new()
 	interact_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	interact_btn.offset_left = -132; interact_btn.offset_right = 132
+	interact_btn.offset_left = -138; interact_btn.offset_right = 138
 	interact_btn.offset_top = -136; interact_btn.offset_bottom = -84
 	UITheme.style_btn(interact_btn, Color(0.12, 0.56, 0.34, 0.96), Color(0.20, 0.74, 0.44), Color(0.45, 0.96, 0.65, 0.85), Color.WHITE, 16, 15)
 	interact_btn.visible = false
-	interact_btn.pressed.connect(func(): _open_place(near_poi))
+	interact_btn.pressed.connect(func():
+		if near_exit:
+			GameState.exit_building()
+		elif not near_npc.is_empty():
+			_open_dialogue(near_npc)
+		elif not near_poi.is_empty():
+			if bool(near_poi.get("enterable", false)):
+				GameState.enter_building(str(near_poi["id"]))
+			else:
+				_open_place(near_poi)
+	)
 	root_ctrl.add_child(interact_btn)
 
 	# === ON-FOOT CONTROLS (True Multi-Touch!) ===
@@ -357,6 +391,8 @@ func _build_hud() -> void:
 	_build_place_modal()
 	_build_big_map_modal()
 	_build_inventory_modal()
+	_build_dialogue_modal()
+	_init_layout_editor()
 
 func _icon_btn(icon_id: String, bg: Color, border: Color, cb: Callable) -> Button:
 	var b := Button.new()
@@ -410,10 +446,154 @@ func _hit_pad(pos: Vector2) -> String:
 		if btn_sprint.get_global_rect().grow(8).has_point(pos): return "sprint"
 	return ""
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not GameState.game_started or GameState.paused:
+func _init_layout_editor() -> void:
+	hud_controls = {
+		"joy_base": joy_base,
+		"btn_jump": btn_jump,
+		"btn_sprint": btn_sprint,
+		"btn_left": btn_left,
+		"btn_right": btn_right,
+		"btn_gas": btn_gas,
+		"btn_brake": btn_brake,
+		"btn_drift": btn_drift,
+		"btn_nitro": btn_nitro,
+		"car_toggle": car_toggle_btn,
+		"interact": interact_btn,
+	}
+	for k in hud_controls.keys():
+		var c: Control = hud_controls[k]
+		hud_defaults[k] = Vector4(c.offset_left, c.offset_top, c.offset_right, c.offset_bottom)
+	_apply_hud_offsets()
+
+	layout_bar = PanelContainer.new()
+	layout_bar.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	layout_bar.offset_left = -270; layout_bar.offset_right = 270
+	layout_bar.offset_top = 14; layout_bar.offset_bottom = 66
+	layout_bar.add_theme_stylebox_override("panel", UITheme.panel(Color(0.04, 0.08, 0.16, 0.96), Color(1.0, 0.82, 0.24, 0.85), 14, 2, 12, 8))
+	layout_bar.visible = false
+	root_ctrl.add_child(layout_bar)
+
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 8)
+	var lbl := Label.new(); lbl.text = "ПЕРЕТАЩИ КНОПКИ"
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.24))
+	hb.add_child(lbl)
+
+	layout_mode_btn = Button.new(); layout_mode_btn.text = "Режим: Пешком"
+	UITheme.style_btn(layout_mode_btn, Color(0.12, 0.32, 0.56), Color(0.18, 0.44, 0.72), Color(0.4, 0.85, 1.0, 0.6), Color.WHITE, 10, 12)
+	layout_mode_btn.pressed.connect(func():
+		layout_drive_preview = not layout_drive_preview
+		layout_mode_btn.text = "Режим: За рулём" if layout_drive_preview else "Режим: Пешком"
+		drive_controls.visible = layout_drive_preview
+		foot_controls.visible = not layout_drive_preview
+	)
+	hb.add_child(layout_mode_btn)
+
+	var rst_b := Button.new(); rst_b.text = "СБРОС"
+	UITheme.style_btn(rst_b, Color(0.44, 0.16, 0.18), Color(0.58, 0.22, 0.24), Color(1, 1, 1, 0.3), Color.WHITE, 10, 12)
+	rst_b.pressed.connect(func():
+		GameState.settings["hud_offsets"] = {}
+		_apply_hud_offsets()
+		GameState.toast_requested.emit("Кнопки сброшены!", Color(0.32, 0.90, 1.0))
+	)
+	hb.add_child(rst_b)
+
+	var done_b := Button.new(); done_b.text = "ГОТОВО"
+	UITheme.style_btn(done_b, Color(0.12, 0.56, 0.34), Color(0.18, 0.72, 0.44), Color(0.4, 0.95, 0.6), Color.WHITE, 10, 12)
+	done_b.pressed.connect(func():
+		layout_edit_mode = false
+		layout_bar.visible = false
+		drag_target_id = ""
+		GameState.save_settings()
+		_on_mode_changed(GameState.in_vehicle)
+		if not GameState.game_started:
+			visible = false
+		if menu_ui != null:
+			menu_ui.open_pause() if GameState.game_started else menu_ui.open_main_menu()
+	)
+	hb.add_child(done_b)
+	layout_bar.add_child(hb)
+
+func start_layout_editor() -> void:
+	visible = true
+	layout_edit_mode = true
+	layout_drive_preview = GameState.in_vehicle
+	layout_mode_btn.text = "Режим: За рулём" if layout_drive_preview else "Режим: Пешком"
+	drive_controls.visible = layout_drive_preview
+	foot_controls.visible = not layout_drive_preview
+	car_toggle_btn.visible = true
+	interact_btn.visible = true
+	interact_btn.text = "КНОПКА ДЕЙСТВИЯ"
+	layout_bar.visible = true
+
+func _apply_hud_offsets() -> void:
+	var saved: Dictionary = GameState.settings.get("hud_offsets", {})
+	for k in hud_controls.keys():
+		var c: Control = hud_controls[k]
+		var def: Vector4 = hud_defaults[k]
+		var dx: float = 0.0
+		var dy: float = 0.0
+		if saved.has(k) and typeof(saved[k]) == TYPE_DICTIONARY:
+			dx = float(saved[k].get("x", 0.0))
+			dy = float(saved[k].get("y", 0.0))
+		c.offset_left = def.x + dx
+		c.offset_top = def.y + dy
+		c.offset_right = def.z + dx
+		c.offset_bottom = def.w + dy
+
+func _shift_hud_control(id: String, delta_v: Vector2) -> void:
+	if not hud_controls.has(id):
 		return
-	if place_panel.visible or map_panel.visible or inv_panel.visible or (phone_ui != null and phone_ui.visible):
+	var c: Control = hud_controls[id]
+	c.offset_left += delta_v.x; c.offset_right += delta_v.x
+	c.offset_top += delta_v.y; c.offset_bottom += delta_v.y
+	var def: Vector4 = hud_defaults[id]
+	if not GameState.settings.has("hud_offsets") or typeof(GameState.settings["hud_offsets"]) != TYPE_DICTIONARY:
+		GameState.settings["hud_offsets"] = {}
+	GameState.settings["hud_offsets"][id] = {"x": c.offset_left - def.x, "y": c.offset_top - def.y}
+
+func _input(event: InputEvent) -> void:
+	if not layout_edit_mode:
+		return
+	var pos: Vector2 = Vector2.ZERO
+	var is_press: bool = false
+	var is_release: bool = false
+	var is_drag: bool = false
+	var rel: Vector2 = Vector2.ZERO
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		pos = t.position; is_press = t.pressed; is_release = not t.pressed
+	elif event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		is_drag = true; rel = d.relative
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var mb := event as InputEventMouseButton
+		pos = mb.position; is_press = mb.pressed; is_release = not mb.pressed
+	elif event is InputEventMouseMotion and drag_target_id != "":
+		var mm := event as InputEventMouseMotion
+		is_drag = true; rel = mm.relative
+
+	if is_press:
+		if layout_bar.get_global_rect().has_point(pos):
+			return
+		for k in hud_controls.keys():
+			var c: Control = hud_controls[k]
+			if c.is_visible_in_tree() and c.get_global_rect().grow(6).has_point(pos):
+				drag_target_id = k
+				get_viewport().set_input_as_handled()
+				return
+	elif is_drag and drag_target_id != "":
+		_shift_hud_control(drag_target_id, rel)
+		get_viewport().set_input_as_handled()
+	elif is_release and drag_target_id != "":
+		drag_target_id = ""
+		get_viewport().set_input_as_handled()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not GameState.game_started or GameState.paused or layout_edit_mode:
+		return
+	if place_panel.visible or map_panel.visible or inv_panel.visible or dialog_panel.visible or (phone_ui != null and phone_ui.visible):
 		return
 
 	var vw: float = get_viewport().get_visible_rect().size.x
@@ -655,7 +835,7 @@ func _item_icon(item_id: String) -> String:
 		"kaspi_card", "bus_pass", "vip_pass": return "card"
 		"car_key", "rental_key": return "key"
 		"energy": return "bolt"
-		"doner": return "food"
+		"doner", "baursak", "samsa", "tea_kymyz", "beshbarmak": return "food"
 		"repair": return "wrench"
 		"radar": return "camera"
 		_: return "bag"
@@ -710,6 +890,179 @@ func _refresh_inventory() -> void:
 		)
 		inv_grid.add_child(b)
 
+func _build_dialogue_modal() -> void:
+	dialog_panel = PanelContainer.new()
+	dialog_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	dialog_panel.offset_left = -280; dialog_panel.offset_right = 280
+	dialog_panel.offset_top = -310; dialog_panel.offset_bottom = -28
+	dialog_panel.add_theme_stylebox_override("panel", UITheme.panel(Color(0.04, 0.07, 0.14, 0.97), Color(0.28, 0.88, 1.0, 0.65), 20, 2, 18, 14))
+	dialog_panel.visible = false
+	root_ctrl.add_child(dialog_panel)
+
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 8)
+	var hdr := HBoxContainer.new()
+	dialog_speaker = Label.new()
+	dialog_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dialog_speaker.add_theme_font_size_override("font_size", 18)
+	dialog_speaker.add_theme_color_override("font_color", Color(1.0, 0.84, 0.24))
+	var close := Button.new(); close.text = "✕"
+	UITheme.style_btn(close, Color(0.36, 0.12, 0.16), Color(0.50, 0.18, 0.22), Color(1, 1, 1, 0.2), Color.WHITE, 10, 14)
+	close.pressed.connect(func(): dialog_panel.visible = false)
+	hdr.add_child(dialog_speaker); hdr.add_child(close)
+	vb.add_child(hdr)
+
+	dialog_text = Label.new()
+	dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialog_text.add_theme_font_size_override("font_size", 14)
+	dialog_text.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	vb.add_child(dialog_text)
+
+	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dialog_choices = VBoxContainer.new(); dialog_choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dialog_choices.add_theme_constant_override("separation", 6)
+	sc.add_child(dialog_choices)
+	vb.add_child(sc)
+	dialog_panel.add_child(vb)
+
+func _add_dialog_choice(txt: String, col: Color, cb: Callable) -> void:
+	var b := Button.new()
+	b.text = txt
+	b.custom_minimum_size = Vector2(0, 38)
+	UITheme.style_btn(b, col, col.lightened(0.16), Color(0.45, 0.85, 1.0, 0.45), Color.WHITE, 11, 13)
+	b.pressed.connect(cb)
+	dialog_choices.add_child(b)
+
+func _open_dialogue(npc: Dictionary) -> void:
+	if npc.is_empty(): return
+	GameState.sfx_requested.emit("click")
+	for c in dialog_choices.get_children():
+		c.queue_free()
+	var nid: String = str(npc["id"])
+	dialog_speaker.text = str(npc["name"])
+
+	if nid == "npc_aigul":
+		dialog_text.text = "Сәлеметсіз бе! Добро пожаловать в Дүкен 24/7. У нас свежие бауырсаки, самса, донер и горячий бешбармақ!"
+		_add_dialog_choice("Открыть витрину с едой", Color(0.12, 0.54, 0.34), func():
+			dialog_panel.visible = false
+			_open_food_store()
+		)
+		var qst: String = str(GameState.npc_quests.get("q_duken_delivery", "available"))
+		if qst == "available":
+			_add_dialog_choice("Задание: Утренний перекус (+5 000 ₸)", Color(0.76, 0.50, 0.12), func():
+				GameState.npc_quests["q_duken_delivery"] = "active"
+				GameState.quests_changed.emit()
+				dialog_text.text = "Купи любое блюдо у нас в магазине, чтобы восстановить силы перед дорогой, и получишь премию 5 000 ₸!"
+			)
+		elif qst == "active":
+			_add_dialog_choice("Сдать задание (+5 000 ₸)", Color(0.14, 0.62, 0.42), func():
+				GameState.npc_quests["q_duken_delivery"] = "done"
+				GameState.add_money(5000)
+				GameState.quests_changed.emit()
+				dialog_text.text = "Рахмет! Вот твои 5 000 ₸. Заходи ещё, когда проголодаешься!"
+			)
+	elif nid == "npc_arman":
+		dialog_text.text = "Салам, брат! Добро пожаловать в CYBER KZ. Здесь лучшие компы в городе и можно достать антирадар от Сергек."
+		var qst: String = str(GameState.npc_quests.get("q_cyber_tourney", "available"))
+		if qst != "done":
+			_add_dialog_choice("Сыграть турнир CS2 (+18 000 ₸)", Color(0.10, 0.46, 0.72), func():
+				GameState.npc_quests["q_cyber_tourney"] = "done"
+				GameState.add_money(18000)
+				GameState.quests_changed.emit()
+				if GameState.mission_index == 2: GameState.advance_mission()
+				dialog_text.text = "Красивый клатч! Держи призовые 18 000 ₸. Теперь загляни к механику Бекзату в ТРЦ MEGA PARK!"
+			)
+		_add_dialog_choice("Купить антирадар Сергек (30 000 ₸)", Color(0.32, 0.22, 0.54), func():
+			if GameState.spend_money(30000):
+				GameState.has_radar = true
+				GameState.add_item("radar", "Антирадар Сергек", "Снижает все штрафы на 50%", 1, false, "vehicle", "gold")
+				dialog_text.text = "Антирадар установлен! Теперь камеры Сергек бьют по карману в 2 раза слабее."
+		)
+	elif nid == "npc_daniyar":
+		dialog_text.text = "Йоу! Слышал, на Арене ДАЛА ночью вообще жара. Совет: перед заездом закупись едой в Дүкен 24/7 и проверь тачку у Бекзата."
+		_add_dialog_choice("Где находится Арена ДАЛА?", Color(0.14, 0.34, 0.56), func():
+			GameState.set_gps("arena")
+			dialog_text.text = "Поставил тебе метку на Арену ДАЛА на карте. Удачи на трассе!"
+		)
+	elif nid == "npc_bekzat":
+		dialog_text.text = "Салам! Я Бекзат, главный механик MEGA PARK. Прокачаем мотор, поставим неон или подлатаем кузов."
+		_add_dialog_choice("Открыть меню тюнинга", Color(0.42, 0.26, 0.68), func():
+			dialog_panel.visible = false
+			_open_place(GameState.get_poi_by_id("trc"))
+		)
+		var qst: String = str(GameState.npc_quests.get("q_trc_tune", "available"))
+		if qst == "available":
+			_add_dialog_choice("Задание: Подготовка к трассе (+8 000 ₸)", Color(0.76, 0.50, 0.12), func():
+				GameState.npc_quests["q_trc_tune"] = "done"
+				GameState.add_money(8000)
+				GameState.quests_changed.emit()
+				dialog_text.text = "Отлично, проверил давление в шинах! Держи 8 000 ₸ бонусом. Прокачай турбо или неон в меню тюнинга!"
+			)
+	elif nid == "npc_timur":
+		dialog_text.text = "Добро пожаловать в ALMATY NIGHT. Если нужны серьёзные деньги — бери VIP-контракт на Арену ДАЛА."
+		_add_dialog_choice("Взять VIP-контракт (+25 000 ₸)", Color(0.68, 0.14, 0.42), func():
+			GameState.npc_quests["q_vip_night"] = "done"
+			GameState.add_money(25000)
+			GameState.add_item("vip_pass", "VIP Пропуск", "Доступ в лаунж ALMATY NIGHT", 1, false, "doc", "gold")
+			GameState.quests_changed.emit()
+			if GameState.mission_index == 4: GameState.advance_mission()
+			dialog_text.text = "Контракт оформлен, 25 000 ₸ на счету. Жду тебя победителем на Арене ДАЛА!"
+		)
+		_add_dialog_choice("Списать штрафы по связям (-10 000 ₸)", Color(0.24, 0.22, 0.44), func():
+			if GameState.fines_kzt > 0 and GameState.spend_money(10000):
+				GameState.reduce_fines(25000)
+				dialog_text.text = "Вопрос решён, часть штрафов аннулирована."
+			else:
+				dialog_text.text = "Штрафов нет или не хватает средств."
+		)
+	elif nid == "npc_madina":
+		dialog_text.text = "Здравствуйте! Я оператор ЦОН. Здесь можно оплатить штрафы Сергек со скидкой 50% и получить городское поручение."
+		_add_dialog_choice("Оплатить все штрафы (скидка 50%)", Color(0.12, 0.56, 0.36), func():
+			GameState.pay_fines_discounted()
+		)
+		var qst: String = str(GameState.npc_quests.get("q_cson_civic", "available"))
+		if qst == "available":
+			_add_dialog_choice("Задание: Порядок в столице (+7 000 ₸)", Color(0.76, 0.50, 0.12), func():
+				GameState.npc_quests["q_cson_civic"] = "done"
+				GameState.add_money(7000)
+				GameState.quests_changed.emit()
+				dialog_text.text = "Спасибо за помощь в проверке камер Сергек! Начислено 7 000 ₸."
+			)
+	elif nid == "npc_serik":
+		dialog_text.text = "Салам! Я Серик, городской гид у Байтерека. Знаю все лучшие места столицы!"
+		_add_dialog_choice("Задание: Фото у Байтерека (+10 000 ₸)", Color(0.78, 0.54, 0.10), func():
+			GameState.npc_quests["q_baiterek_photo"] = "done"
+			GameState.quests_changed.emit()
+			GameState.take_landmark_photo("baiterek", 10000)
+			dialog_panel.visible = false
+		)
+		_add_dialog_choice("Где купить еду?", Color(0.12, 0.44, 0.68), func():
+			GameState.set_gps("duken")
+			dialog_text.text = "Магазин «Дүкен 24/7» совсем рядом! Поставил тебе GPS-метку."
+		)
+	elif nid == "npc_askar":
+		dialog_text.text = "Привет! Я Аскар из KZ Motors. Готов подобрать тебе Приору, Camry 70, G-Class или GT Coupe!"
+		_add_dialog_choice("Открыть каталог авто", Color(0.10, 0.46, 0.72), func():
+			dialog_panel.visible = false
+			_open_place(GameState.get_poi_by_id("autosalon"))
+		)
+
+	_add_dialog_choice("До свидания", Color(0.28, 0.14, 0.18), func(): dialog_panel.visible = false)
+	dialog_panel.visible = true
+
+func _open_food_store() -> void:
+	GameState.sfx_requested.emit("click")
+	place_title.text = "МАГАЗИН «ДҮКЕН 24/7»"
+	place_desc.text = "Выбери еду и напитки — они попадут в твой инвентарь (рюкзак)!"
+	for c in place_actions.get_children():
+		c.queue_free()
+	for f in GameState.food_catalog:
+		var fid: String = str(f["id"])
+		var label_str: String = "%s — %s ₸ (+%d HP, +%d Сил)" % [str(f["name"]), GameState.fmt_kzt(int(f["price"])), int(f["hp"]), int(f["stam"])]
+		_add_action(label_str, func():
+			GameState.buy_food(fid)
+		)
+	place_panel.visible = true
+
 func _open_place(poi: Dictionary) -> void:
 	if poi.is_empty(): return
 	GameState.sfx_requested.emit("click")
@@ -721,6 +1074,9 @@ func _open_place(poi: Dictionary) -> void:
 	var id: String = str(poi["id"])
 	if id == "baiterek":
 		_add_action("Сделать фото (+10 000 ₸)", func(): GameState.take_landmark_photo("baiterek", 10000); place_panel.visible = false)
+	elif id == "duken":
+		_open_food_store()
+		return
 	elif id == "autosalon":
 		for spec in GameState.car_catalog:
 			var mid: String = str(spec["id"])
@@ -734,21 +1090,10 @@ func _open_place(poi: Dictionary) -> void:
 				place_panel.visible = false
 		)
 	elif id == "khanshatyr":
-		_add_action("Отдохнуть (Здоровье + Gorilla + 4 000 ₸)", func():
-			GameState.player_health = 100.0; GameState.player_stamina = 100.0; GameState.nitro = 100.0
-			GameState.add_money(4000)
-			GameState.add_item("energy", "Gorilla Energy", "Восстанавливает 100% стамины и нитро", 1, true, "consumable", "cyan")
+		_add_action("Отдохнуть на площади (+4 000 ₸ + Фото)", func():
+			GameState.player_health = min(100.0, GameState.player_health + 25.0)
+			GameState.player_stamina = 100.0; GameState.nitro = 100.0
 			GameState.take_landmark_photo("khanshatyr", 4000)
-		)
-	elif id == "pcclub":
-		_add_action("Сыграть турнир CS2 (+18 000 ₸)", func():
-			GameState.add_money(18000)
-			if GameState.mission_index == 2: GameState.advance_mission()
-		)
-		_add_action("Купить антирадар Сергек (30 000 ₸)", func():
-			if GameState.spend_money(30000):
-				GameState.has_radar = true
-				GameState.add_item("radar", "Антирадар Сергек", "Снижает все штрафы на 50%", 1, false, "vehicle", "gold")
 		)
 	elif id == "trc":
 		_add_action("Турбо-мотор УР.+1 (25 000 ₸)", func():
@@ -767,24 +1112,10 @@ func _open_place(poi: Dictionary) -> void:
 				GameState.neon_color_idx = (GameState.neon_color_idx + 1) % GameState.neon_colors.size()
 				GameState.car_appearance_changed.emit()
 		)
-		_add_action("Набор: Донер + Gorilla + Ремкомплект (4 000 ₸)", func():
-			if GameState.spend_money(4000):
-				GameState.add_item("doner", "Донер классический", "Восстанавливает 50% здоровья", 1, true, "consumable", "green")
-				GameState.add_item("energy", "Gorilla Energy", "100% стамины и нитро", 1, true, "consumable", "cyan")
+		_add_action("Ремкомплект для авто (2 500 ₸)", func():
+			if GameState.spend_money(2500):
 				GameState.add_item("repair", "Ремкомплект", "Ремонт кузова на 100%", 1, true, "consumable", "blue")
 		)
-	elif id == "vipclub":
-		_add_action("VIP-контракт на арену (+25 000 ₸)", func():
-			GameState.add_money(25000)
-			GameState.add_item("vip_pass", "VIP Пропуск", "Доступ в лаунж ALMATY NIGHT", 1, false, "doc", "gold")
-			if GameState.mission_index == 4: GameState.advance_mission()
-		)
-		_add_action("Списать штрафы по связям (-10 000 ₸)", func():
-			if GameState.fines_kzt > 0 and GameState.spend_money(10000):
-				GameState.reduce_fines(25000)
-		)
-	elif id == "cson":
-		_add_action("Оплатить все штрафы (скидка 50%)", func(): GameState.pay_fines_discounted())
 	elif id == "arena":
 		_add_action("НАЧАТЬ ИСПЫТАНИЕ (+150 000 ₸)", func():
 			place_panel.visible = false
@@ -821,7 +1152,7 @@ func _show_toast(msg: String, col: Color) -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	var mode_str: String = "За рулём" if GameState.in_vehicle else "Пешком"
+	var mode_str: String = "Внутри" if GameState.inside_building_id != "" else ("За рулём" if GameState.in_vehicle else "Пешком")
 	clock_lbl.text = "%s (%s) • %s" % [GameState.get_game_clock_str(), GameState.get_time_period_label(), mode_str]
 	speed_lbl.text = "%d км/ч" % int(GameState.car_speed_kmh)
 	nitro_bar.value = GameState.nitro
@@ -845,19 +1176,39 @@ func _process(delta: float) -> void:
 		flash_alpha = max(0.0, flash_alpha - delta * 2.8)
 		flash_rect.color = Color(1, 1, 1, flash_alpha)
 
-	# Smart Enter/Exit button (hidden when player has no car!)
 	var dist_car: float = GameState.player_position.distance_to(GameState.car_position)
-	car_toggle_btn.visible = GameState.in_vehicle or (GameState.has_any_car() and dist_car <= 12.0)
+	car_toggle_btn.visible = GameState.inside_building_id == "" and (GameState.in_vehicle or (GameState.has_any_car() and dist_car <= 12.0))
 
 	var active_pos: Vector3 = GameState.get_active_position()
-	var found: Dictionary = {}
-	for p in GameState.pois:
-		if active_pos.distance_to(p["pos"]) < float(p["radius"]):
-			found = p
-			break
-	near_poi = found
-	if not found.is_empty() and not GameState.arena_active:
+	near_exit = false
+	near_npc = {}
+	near_poi = {}
+
+	if GameState.inside_building_id != "":
+		if interior_builder != null:
+			for em in interior_builder.exit_markers:
+				if str(em["id"]) == GameState.inside_building_id and active_pos.distance_to(em["pos"]) < 2.6:
+					near_exit = true
+					break
+		if not near_exit and npc_manager != null:
+			near_npc = npc_manager.get_nearest_npc(active_pos, GameState.inside_building_id, 3.8)
+	else:
+		if not GameState.in_vehicle and npc_manager != null:
+			near_npc = npc_manager.get_nearest_npc(active_pos, "", 3.6)
+		if near_npc.is_empty():
+			for p in GameState.pois:
+				if active_pos.distance_to(p["pos"]) < float(p["radius"]):
+					near_poi = p
+					break
+
+	if near_exit:
 		interact_btn.visible = true
-		interact_btn.text = "ВОЙТИ: " + str(found["short"])
+		interact_btn.text = "ВЫЙТИ НА УЛИЦУ"
+	elif not near_npc.is_empty() and not GameState.arena_active:
+		interact_btn.visible = true
+		interact_btn.text = "ПОГОВОРИТЬ: " + str(near_npc["name"]).split(" ")[0]
+	elif not near_poi.is_empty() and not GameState.arena_active:
+		interact_btn.visible = true
+		interact_btn.text = ("ВОЙТИ В ЗДАНИЕ: " if bool(near_poi.get("enterable", false)) else "ОТКРЫТЬ: ") + str(near_poi["short"])
 	else:
 		interact_btn.visible = false

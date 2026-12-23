@@ -6,6 +6,7 @@ var top_stripe: ColorRect
 var bot_stripe: ColorRect
 var splash_box: VBoxContainer
 var menu_panel: PanelContainer
+var hud_controller: CanvasLayer
 var saves_panel: PanelContainer
 var settings_panel: PanelContainer
 var splash_bar: ProgressBar
@@ -275,7 +276,7 @@ func _build_ui() -> void:
 	settings_panel = PanelContainer.new()
 	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
 	settings_panel.offset_left = -245; settings_panel.offset_right = 245
-	settings_panel.offset_top = -245; settings_panel.offset_bottom = 245
+	settings_panel.offset_top = -270; settings_panel.offset_bottom = 270
 	settings_panel.add_theme_stylebox_override("panel", UITheme.panel(Color(0.04, 0.07, 0.13, 0.96), Color(0.24, 0.82, 1.0, 0.45), 24, 2, 22, 18))
 	settings_panel.visible = false
 	add_child(settings_panel)
@@ -364,6 +365,15 @@ func _build_ui() -> void:
 		GameState.save_settings()
 	)
 	settings_box.add_child(trf_btn)
+
+	var hud_btn := _menu_button("РАСПОЛОЖЕНИЕ КНОПОК (HUD)", Color(0.14, 0.34, 0.58, 0.94))
+	hud_btn.pressed.connect(func():
+		GameState.sfx_requested.emit("click")
+		if hud_controller != null:
+			hide_all()
+			hud_controller.start_layout_editor()
+	)
+	settings_box.add_child(hud_btn)
 
 	var st_back := _menu_button("← ГОТОВО", Color(0.12, 0.54, 0.34, 0.96))
 	st_back.pressed.connect(func():

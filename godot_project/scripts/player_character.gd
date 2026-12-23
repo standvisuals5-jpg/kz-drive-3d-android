@@ -21,6 +21,12 @@ func _ready() -> void:
 		rotation.y = GameState.player_yaw
 		visible = not GameState.in_vehicle
 	)
+	GameState.interior_changed.connect(func(_bid):
+		position = GameState.player_position
+		rotation.y = GameState.player_yaw
+		vy = 0.0
+		grounded = true
+	)
 
 func _build_character_mesh() -> void:
 	body_root = Node3D.new()
@@ -187,8 +193,13 @@ func _physics_process(delta: float) -> void:
 
 	if wish.length() > 0.08:
 		var dir := wish.normalized()
-		position.x = clamp(position.x + dir.x * move_speed * delta, -world_bound, world_bound)
-		position.z = clamp(position.z + dir.z * move_speed * delta, -world_bound, world_bound)
+		if GameState.inside_building_id != "":
+			var b: Rect2 = GameState.interior_bounds
+			position.x = clamp(position.x + dir.x * move_speed * delta, b.position.x + 0.7, b.end.x - 0.7)
+			position.z = clamp(position.z + dir.z * move_speed * delta, b.position.y + 0.7, b.end.y - 0.7)
+		else:
+			position.x = clamp(position.x + dir.x * move_speed * delta, -world_bound, world_bound)
+			position.z = clamp(position.z + dir.z * move_speed * delta, -world_bound, world_bound)
 		var target_yaw: float = atan2(dir.x, dir.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, 12.0 * delta))
 
@@ -222,17 +233,18 @@ func _physics_process(delta: float) -> void:
 			vy = 0.0
 			grounded = true
 
-	# Building collisions
-	for b in GameState.building_colliders:
-		var dx: float = position.x - float(b["x"])
-		var dz: float = position.z - float(b["z"])
-		var ox: float = (float(b["hx"]) + 0.65) - abs(dx)
-		var oz: float = (float(b["hz"]) + 0.65) - abs(dz)
-		if ox > 0.0 and oz > 0.0:
-			if ox < oz:
-				position.x += ox if dx > 0.0 else -ox
-			else:
-				position.z += oz if dz > 0.0 else -oz
+	# Building collisions (exterior only)
+	if GameState.inside_building_id == "":
+		for b in GameState.building_colliders:
+			var dx: float = position.x - float(b["x"])
+			var dz: float = position.z - float(b["z"])
+			var ox: float = (float(b["hx"]) + 0.65) - abs(dx)
+			var oz: float = (float(b["hz"]) + 0.65) - abs(dz)
+			if ox > 0.0 and oz > 0.0:
+				if ox < oz:
+					position.x += ox if dx > 0.0 else -ox
+				else:
+					position.z += oz if dz > 0.0 else -oz
 
 	GameState.player_position = position
 	GameState.player_yaw = rotation.y
