@@ -1,0 +1,54 @@
+name: Build & Publish HD Asset Pack (573 MiB)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "tools/gen_assets_native.c"
+      - "tools/generate_kz_assets.py"
+      - "tools/validate_assets.py"
+      - ".github/workflows/publish-hd-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-hd-assets:
+    name: Generate, Validate & Release HD Asset Pack (>= 500 MiB)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies (gcc, zlib, python pillow)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc zlib1g-dev
+          python3 -m pip install --quiet pillow
+
+      - name: Generate 573 MiB HD Asset Pack
+        run: python3 tools/generate_kz_assets.py
+
+      - name: Validate HD Asset Pack (SHA-256, PNG/WAV integrity, >= 500 MiB)
+        run: python3 tools/validate_assets.py
+
+      - name: Package kz-hd-assets-v1.0.0.tar.gz
+        run: |
+          tar -C build_hd_assets -cf - . | gzip -1 > /tmp/kz-hd-assets-v1.0.0.tar.gz
+          ls -lh /tmp/kz-hd-assets-v1.0.0.tar.gz
+          sha256sum /tmp/kz-hd-assets-v1.0.0.tar.gz
+
+      - name: Publish HD Asset Pack to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v0.5.0-hd-assets"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" /tmp/kz-hd-assets-v1.0.0.tar.gz --clobber
+          else
+            gh release create "$TAG" /tmp/kz-hd-assets-v1.0.0.tar.gz \
+              --title "KZ Drive 3D — HD Asset Pack (573 MiB)" \
+              --notes "Реальный HD-пакет ассетов для KZ Drive 3D (без пустых заглушек, 573.24 MiB распакованный): 4K карты Казахстана, 2K региональные тайлы, 10 комплектов 2048×2048 PBR-текстур (Albedo/Normal/ORM), 15 пейзажных экранов и брифингов, 12 стерео-аудиодорожек 48 kHz (домбра, кюй, ночная Астана, дождь Алматы, Каспий, двигатель, поезд)." \
+              --latest=false
+          fi
