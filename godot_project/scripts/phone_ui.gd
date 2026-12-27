@@ -174,15 +174,14 @@ func _show_app(app_name: String) -> void:
 				)
 				hb.add_child(go_b)
 				if is_act:
-					var ok_b := Button.new()
-					ok_b.text = "Выполнить"
-					ok_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-					UITheme.style_btn(ok_b, Color(0.14, 0.56, 0.34), Color(0.22, 0.72, 0.44), Color(0.40, 0.98, 0.62), Color.WHITE, 8, 11)
-					ok_b.pressed.connect(func():
-						GameState.complete_kz_mission(mid)
-						_show_app("missions")
-					)
-					hb.add_child(ok_b)
+					var t_poi: Dictionary = GameState.get_poi_by_id(str(m.get("poi", "baiterek")))
+					var dist_m: int = int(GameState.get_active_position().distance_to(t_poi["pos"]))
+					var dst_lbl := Label.new()
+					dst_lbl.text = "До цели: %d м" % dist_m
+					dst_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+					dst_lbl.add_theme_font_size_override("font_size", 11)
+					dst_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28))
+					hb.add_child(dst_lbl)
 				mvb.add_child(hb)
 			card.add_child(mvb)
 			vb.add_child(card)

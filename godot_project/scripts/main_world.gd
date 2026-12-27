@@ -25,6 +25,9 @@ var audio_mgr: Node
 var train_node: Node3D
 var radar_dish_node: Node3D
 var elapsed: float = 0.0
+var _sky_timer: float = 0.0
+var _mission_timer: float = 0.0
+var _mat_cache: Dictionary = {}
 
 func _ready() -> void:
 	sky_shader = load("res://shaders/sky_kazakhstan.gdshader") as Shader
@@ -272,12 +275,18 @@ func _add_box(pos: Vector3, size: Vector3, col: Color, emissive: bool = false, r
 	if mat_override != null:
 		mi.material_override = mat_override
 	else:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = col
-		mat.roughness = 0.62
-		if emissive:
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = col * 1.5
+		var mkey: String = "%s|%s" % [col.to_html(true), str(emissive)]
+		var mat: StandardMaterial3D
+		if _mat_cache.has(mkey):
+			mat = _mat_cache[mkey]
+		else:
+			mat = StandardMaterial3D.new()
+			mat.albedo_color = col
+			mat.roughness = 0.62
+			if emissive:
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mat.albedo_color = col * 1.5
+			_mat_cache[mkey] = mat
 		mi.material_override = mat
 	mi.position = pos
 	if shadow:
@@ -795,6 +804,31 @@ func _build_skyline() -> void:
 				_add_box(Vector3(bx, h + 8.3, bz), Vector3(cw + 0.6, 0.7, cd + 0.6), Color.WHITE, false, false, _neon_mat(trim, 1.5))
 			else:
 				_add_box(Vector3(bx, h + 0.4, bz), Vector3(w + 0.6, 0.8, d + 0.6), Color.WHITE, false, false, podium_mat)
+
+	# Outer Kazakhstan microdistrict ring batched via MultiMeshInstance3D (minimal draw calls!)
+	var outer_tower_xf: Array[Transform3D] = []
+	var outer_roof_xf: Array[Transform3D] = []
+	var ring_coords: Array[float] = [-215.0, -155.0, -95.0, -35.0, 35.0, 95.0, 155.0, 215.0]
+	for ox in ring_coords:
+		for oz in ring_coords:
+			if abs(ox) < 190.0 and abs(oz) < 190.0:
+				continue
+			# Keep highway corridors, railway (Z=-194), airport (-265,-145), and arena (165,145) clear
+			if abs(ox) < 28.0 or abs(oz) < 28.0:
+				continue
+			if abs(oz + 194.0) < 18.0:
+				continue
+			if Vector2(ox - GameState.ARENA_CENTER.x, oz - GameState.ARENA_CENTER.z).length() < 64.0:
+				continue
+			var bh: float = rng.randf_range(18.0, 48.0)
+			var bw: float = rng.randf_range(16.0, 24.0)
+			var bd: float = rng.randf_range(14.0, 22.0)
+			outer_tower_xf.append(Transform3D(Basis().scaled(Vector3(bw, bh, bd)), Vector3(ox, bh * 0.5, oz)))
+			outer_roof_xf.append(Transform3D(Basis().scaled(Vector3(bw + 0.8, 1.0, bd + 0.8)), Vector3(ox, bh + 0.5, oz)))
+	if not outer_tower_xf.is_empty():
+		var unit_box := BoxMesh.new(); unit_box.size = Vector3(1.0, 1.0, 1.0)
+		_add_multimesh(unit_box, glass_mats[0], outer_tower_xf, false)
+		_add_multimesh(unit_box, podium_mat, outer_roof_xf, false)
 
 func _build_trees_and_lamps() -> void:
 	var trunk_mat := StandardMaterial3D.new()

@@ -315,13 +315,20 @@ func start_kz_mission(mid: String) -> void:
 	toast_requested.emit("Миссия активна: %s" % str(m.get("title_ru", "")), Color(1.0, 0.84, 0.24))
 	kz_missions_changed.emit()
 
-func complete_kz_mission(mid: String) -> void:
+func complete_kz_mission(mid: String, require_proximity: bool = true) -> bool:
 	if mid in completed_missions:
 		toast_requested.emit("Миссия уже выполнена!", Color(0.65, 0.85, 1.0))
-		return
+		return false
 	var m: Dictionary = get_kz_mission_by_id(mid)
 	if m.is_empty():
-		return
+		return false
+	if require_proximity:
+		var target_poi: Dictionary = get_poi_by_id(str(m.get("poi", "baiterek")))
+		var dist: float = get_active_position().distance_to(target_poi["pos"])
+		var max_r: float = float(target_poi.get("radius", 24.0)) + 16.0
+		if dist > max_r:
+			toast_requested.emit("Доедь до цели на карте (осталось %d м)!" % int(dist), Color(1.0, 0.72, 0.24))
+			return false
 	completed_missions.append(mid)
 	var reward: int = int(m.get("reward_kzt", 15000))
 	add_money(reward)
@@ -332,9 +339,13 @@ func complete_kz_mission(mid: String) -> void:
 	for nm in kz_missions:
 		if not (str(nm["id"]) in completed_missions):
 			active_mission_id = str(nm["id"])
+			gps_has_custom = false
+			gps_target_id = str(nm.get("poi", "baiterek"))
+			gps_changed.emit(gps_target_id, Vector3.ZERO, false)
 			break
 	kz_missions_changed.emit()
 	save_game(current_save_slot, true)
+	return true
 
 func get_hd_pack_status() -> Dictionary:
 	var hd_dir: bool = DirAccess.dir_exists_absolute("res://assets/hd") or DirAccess.dir_exists_absolute("user://hd_assets")
@@ -873,6 +884,8 @@ func start_new_game(slot: int = 0) -> void:
 	mission_index = 0
 	active_mission_id = "kz_01"
 	completed_missions.clear()
+	for qk in npc_quests.keys():
+		npc_quests[qk] = "available"
 	gps_target_id = "baiterek"
 	gps_has_custom = false
 	arena_active = false
@@ -1027,6 +1040,10 @@ func load_game(slot: int) -> bool:
 	if d.has("completed_missions") and typeof(d["completed_missions"]) == TYPE_ARRAY:
 		for mid in d["completed_missions"]:
 			completed_missions.append(str(mid))
+	if d.has("npc_quests") and typeof(d["npc_quests"]) == TYPE_DICTIONARY:
+		for qk in d["npc_quests"].keys():
+			npc_quests[str(qk)] = str(d["npc_quests"][qk])
+	quests_changed.emit()
 	kz_missions_changed.emit()
 	_update_wanted_stars()
 	game_started = true
