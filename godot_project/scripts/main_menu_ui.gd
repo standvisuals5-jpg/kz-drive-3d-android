@@ -461,6 +461,40 @@ func _build_ui() -> void:
 	hd_lbl.add_theme_color_override("font_color", Color(0.38, 0.96, 0.62) if bool(hd_info.get("installed", false)) else Color(0.75, 0.88, 1.0))
 	settings_box.add_child(hd_lbl)
 
+	var hd_dl := preload("res://scripts/hd_downloader.gd").new()
+	add_child(hd_dl)
+
+	var hd_bar := ProgressBar.new()
+	hd_bar.min_value = 0.0; hd_bar.max_value = 100.0; hd_bar.value = 0.0
+	hd_bar.custom_minimum_size = Vector2(0, 18)
+	hd_bar.visible = false
+	settings_box.add_child(hd_bar)
+
+	var hd_dl_btn := _menu_button("ПЕРЕУСТАНОВИТЬ HD-ПАК (547 МБ)" if bool(hd_info.get("installed", false)) else "СКАЧАТЬ HD-ПАК (547 МБ)", Color(0.10, 0.42, 0.72, 0.96))
+	hd_dl_btn.pressed.connect(func():
+		GameState.sfx_requested.emit("click")
+		if hd_dl.is_downloading:
+			hd_dl.cancel_download()
+		else:
+			hd_bar.visible = true
+			hd_dl.start_download()
+	)
+	settings_box.add_child(hd_dl_btn)
+
+	hd_dl.status_changed.connect(func(txt: String, pct: float, busy: bool):
+		hd_lbl.text = txt
+		hd_bar.visible = busy or pct >= 99.0
+		hd_bar.value = pct
+		hd_dl_btn.disabled = hd_dl.is_extracting
+		hd_dl_btn.text = "ОТМЕНИТЬ ЗАГРУЗКУ" if hd_dl.is_downloading else ("РАСПАКОВКА..." if hd_dl.is_extracting else "СКАЧАТЬ HD-ПАК (547 МБ)")
+	)
+	hd_dl.completed.connect(func(success: bool, msg: String):
+		hd_lbl.add_theme_color_override("font_color", Color(0.38, 0.96, 0.62) if success else Color(1.0, 0.42, 0.42))
+		hd_lbl.text = msg
+		if success:
+			hd_dl_btn.text = "HD-ПАК УСТАНОВЛЕН ✓"
+	)
+
 	var hd_toggle := _menu_button("HD-текстуры: " + ("ВКЛ" if bool(GameState.settings.get("hd_textures_enabled", true)) else "ВЫКЛ"))
 	hd_toggle.pressed.connect(func():
 		GameState.settings["hd_textures_enabled"] = not bool(GameState.settings.get("hd_textures_enabled", true))
