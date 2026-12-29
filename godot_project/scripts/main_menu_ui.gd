@@ -455,7 +455,7 @@ func _build_ui() -> void:
 	var hd_info: Dictionary = GameState.get_hd_pack_status()
 	var hd_lbl := Label.new()
 	var mb_str: String = "%.1f МБ" % float(hd_info.get("total_mb", 0.0)) if float(hd_info.get("total_mb", 0.0)) > 0.0 else "500+ МБ"
-	hd_lbl.text = ("Статус: Установлен (%d файлов, %s)" % [int(hd_info.get("file_count", 0)), mb_str]) if bool(hd_info.get("installed", false)) else ("Статус: Базовый пакет в APK (HD-пак: %s в GitHub Releases)" % mb_str)
+	hd_lbl.text = ("Статус: Встроено в приложение ✓ (%d файлов, %s)" % [int(hd_info.get("file_count", 0)), mb_str]) if bool(hd_info.get("installed", false)) else ("Статус: Базовый пакет в APK (HD-пак: %s в GitHub Releases)" % mb_str)
 	hd_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hd_lbl.add_theme_font_size_override("font_size", 12)
 	hd_lbl.add_theme_color_override("font_color", Color(0.38, 0.96, 0.62) if bool(hd_info.get("installed", false)) else Color(0.75, 0.88, 1.0))
@@ -471,6 +471,7 @@ func _build_ui() -> void:
 	settings_box.add_child(hd_bar)
 
 	var hd_dl_btn := _menu_button("ПЕРЕУСТАНОВИТЬ HD-ПАК (547 МБ)" if bool(hd_info.get("installed", false)) else "СКАЧАТЬ HD-ПАК (547 МБ)", Color(0.10, 0.42, 0.72, 0.96))
+	hd_dl_btn.visible = not bool(hd_info.get("installed", false))
 	hd_dl_btn.pressed.connect(func():
 		GameState.sfx_requested.emit("click")
 		if hd_dl.is_downloading:

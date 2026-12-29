@@ -114,6 +114,21 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME"
           ls -la "$ANDROID_HOME/build-tools" || true
 
+      - name: Download & Embed HD Asset Pack into APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p godot_project/assets/hd
+          echo "Downloading HD Asset Pack (v0.5.0-hd-assets)..."
+          gh release download v0.5.0-hd-assets \
+            --pattern "kz-hd-assets-v1.0.0.tar.gz" \
+            --dir /tmp
+          echo "Extracting into godot_project/assets/hd/ ..."
+          tar -xzf /tmp/kz-hd-assets-v1.0.0.tar.gz -C godot_project/assets/hd
+          rm -f /tmp/kz-hd-assets-v1.0.0.tar.gz
+          du -sh godot_project/assets/hd/*
+
       - name: Import Godot Project & Export Android APK
         working-directory: godot_project
         run: |
@@ -142,9 +157,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v0.4.${{ github.run_number }}"
+          TAG="v0.5.${{ github.run_number }}"
           gh release create "$TAG" \
             godot_project/build/KZ-Drive-3D-debug.apk \
-            --title "KZ Drive 3D — Android APK ($TAG)" \
-            --notes "Обновление v0.4: кинематографичная заставка и меню в стиле GTA, 3 слота сохранений с удалением, старт пешком БЕЗ бесплатной машины (добавлен Автосалон KZ Motors: Приора, Camry 70, G-Class, GT Coupe + каршеринг), мультитач-управление для Android (газ+руль+камера 360° одновременно), процедурные векторные иконки (без квадратов вместо эмодзи), смартфон KZ (8 приложений: 2ГИС GPS, Сергек, чит-коды, SMS, Kaspi, каршеринг, камера, сохранение), интерактивная карта с зумом и метками, инвентарь с вкладками, звуковые эффекты, авто-цикл день/закат/ночь, улучшенные шейдеры неба/асфальта/гор/плитки и новые 3D-модели." \
+            --title "KZ Drive 3D — Full HD Android APK ($TAG)" \
+            --notes "Полная сборка с ВСТРОЕННОЙ HD-графикой (карты Казахстана 4K, 2K региональные тайлы, PBR-текстуры, пейзажные брифинги и 48 kHz аудио — скачивать отдельно ничего не нужно!), исправленным зависанием после заставки, 28 миссиями по Казахстану, улучшенными 5 интерьерами, оптимизированным трафиком и расширенными настройками." \
             --latest
