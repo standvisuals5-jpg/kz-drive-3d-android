@@ -91,6 +91,14 @@ func _build_shell(room: Node3D, center: Vector3, w: float, d: float, h: float, f
 	# Ceiling light panels + accent strips
 	for lx in [-w * 0.26, 0.0, w * 0.26]:
 		_box(room, center + Vector3(lx, h - 0.05, 0), Vector3(1.8, 0.08, d * 0.62), light_mat)
+	# Warm/accent real interior light (culled automatically when room is hidden)
+	var room_light := OmniLight3D.new()
+	room_light.position = center + Vector3(0, h - 0.65, -0.5)
+	room_light.omni_range = maxf(w, d) * 1.15
+	room_light.light_energy = 1.65
+	room_light.light_color = Color(1.0, 0.96, 0.88).lerp(accent_col, 0.25)
+	room_light.shadow_enabled = false
+	room.add_child(room_light)
 	_box(room, center + Vector3(0, h - 0.35, -d * 0.5 + 0.2), Vector3(w - 1.0, 0.18, 0.12), accent_mat)
 	_box(room, center + Vector3(0, 0.12, -d * 0.5 + 0.22), Vector3(w - 1.0, 0.10, 0.10), accent_mat)
 

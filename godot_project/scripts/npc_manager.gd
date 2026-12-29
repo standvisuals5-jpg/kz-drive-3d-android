@@ -179,6 +179,18 @@ func _spawn_traffic_and_police() -> void:
 	var tl_mat := StandardMaterial3D.new(); tl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tl_mat.albedo_color = Color(0.95, 0.10, 0.12) * 1.5
 	var police_stripe := StandardMaterial3D.new(); police_stripe.albedo_color = Color(0.05, 0.42, 0.92)
 
+	var shared_body_m := BoxMesh.new(); shared_body_m.size = Vector3(2.12, 0.62, 4.55)
+	var shared_cab_m := BoxMesh.new(); shared_cab_m.size = Vector3(1.78, 0.56, 2.25)
+	var shared_win_m := BoxMesh.new(); shared_win_m.size = Vector3(1.82, 0.38, 1.92)
+	var shared_hl_m := BoxMesh.new(); shared_hl_m.size = Vector3(0.42, 0.16, 0.08)
+	var shared_tl_m := BoxMesh.new(); shared_tl_m.size = Vector3(1.84, 0.14, 0.08)
+	var shared_wheel_m := CylinderMesh.new(); shared_wheel_m.top_radius = 0.38; shared_wheel_m.bottom_radius = 0.38; shared_wheel_m.height = 0.30; shared_wheel_m.radial_segments = 8
+	var shared_stripe_m := BoxMesh.new(); shared_stripe_m.size = Vector3(2.16, 0.18, 4.4)
+	var shared_lbar_m := BoxMesh.new(); shared_lbar_m.size = Vector3(0.56, 0.20, 0.36)
+	var police_rm := StandardMaterial3D.new(); police_rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; police_rm.albedo_color = Color(1.0, 0.08, 0.14) * 2.2
+	var police_bm := StandardMaterial3D.new(); police_bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; police_bm.albedo_color = Color(0.08, 0.52, 1.0) * 2.2
+	var mat_by_col: Dictionary = {}
+
 	for i in range(12):
 		var is_police: bool = (i >= 9)
 		var road: float = GameState.ROAD_COORDS[i % GameState.ROAD_COORDS.size()]
@@ -186,44 +198,36 @@ func _spawn_traffic_and_police() -> void:
 		var dir: float = 1.0 if (i % 4 < 2) else -1.0
 		var root := Node3D.new()
 
-		var bmat := StandardMaterial3D.new()
-		bmat.albedo_color = Color(0.96, 0.97, 1.0) if is_police else palette[i % palette.size()]
-		bmat.metallic = 0.65; bmat.roughness = 0.25
+		var bcol: Color = Color(0.96, 0.97, 1.0) if is_police else palette[i % palette.size()]
+		var ckey: String = bcol.to_html(true)
+		var bmat: StandardMaterial3D
+		if mat_by_col.has(ckey):
+			bmat = mat_by_col[ckey]
+		else:
+			bmat = StandardMaterial3D.new()
+			bmat.albedo_color = bcol
+			bmat.metallic = 0.62; bmat.roughness = 0.28
+			mat_by_col[ckey] = bmat
 
-		var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(2.12, 0.62, 4.55)
-		body.mesh = bm; body.material_override = bmat; body.position = Vector3(0, 0.66, 0); root.add_child(body)
-
-		var cab := MeshInstance3D.new(); var cm := BoxMesh.new(); cm.size = Vector3(1.78, 0.56, 2.25)
-		cab.mesh = cm; cab.material_override = bmat; cab.position = Vector3(0, 1.24, -0.22); root.add_child(cab)
-
-		var win := MeshInstance3D.new(); var wm := BoxMesh.new(); wm.size = Vector3(1.82, 0.38, 1.92)
-		win.mesh = wm; win.material_override = glass_mat; win.position = Vector3(0, 1.24, -0.22); root.add_child(win)
+		var body := MeshInstance3D.new(); body.mesh = shared_body_m; body.material_override = bmat; body.position = Vector3(0, 0.66, 0); root.add_child(body)
+		var cab := MeshInstance3D.new(); cab.mesh = shared_cab_m; cab.material_override = bmat; cab.position = Vector3(0, 1.24, -0.22); root.add_child(cab)
+		var win := MeshInstance3D.new(); win.mesh = shared_win_m; win.material_override = glass_mat; win.position = Vector3(0, 1.24, -0.22); root.add_child(win)
 
 		for sx in [-0.72, 0.72]:
-			var hl := MeshInstance3D.new(); var hlm := BoxMesh.new(); hlm.size = Vector3(0.42, 0.16, 0.08)
-			hl.mesh = hlm; hl.material_override = hl_mat; hl.position = Vector3(sx, 0.72, 2.29); root.add_child(hl)
-		var tl := MeshInstance3D.new(); var tlm := BoxMesh.new(); tlm.size = Vector3(1.84, 0.14, 0.08)
-		tl.mesh = tlm; tl.material_override = tl_mat; tl.position = Vector3(0, 0.72, -2.29); root.add_child(tl)
+			var hl := MeshInstance3D.new(); hl.mesh = shared_hl_m; hl.material_override = hl_mat; hl.position = Vector3(sx, 0.72, 2.29); root.add_child(hl)
+		var tl := MeshInstance3D.new(); tl.mesh = shared_tl_m; tl.material_override = tl_mat; tl.position = Vector3(0, 0.72, -2.29); root.add_child(tl)
 
 		var car_wheels: Array[MeshInstance3D] = []
 		for off in [Vector3(-1.04, 0.38, 1.38), Vector3(1.04, 0.38, 1.38), Vector3(-1.04, 0.38, -1.38), Vector3(1.04, 0.38, -1.38)]:
-			var w := MeshInstance3D.new()
-			var cyl := CylinderMesh.new(); cyl.top_radius = 0.38; cyl.bottom_radius = 0.38; cyl.height = 0.30; cyl.radial_segments = 10
-			w.mesh = cyl; w.material_override = tire_mat; w.rotation.z = PI * 0.5; w.position = off; root.add_child(w)
+			var w := MeshInstance3D.new(); w.mesh = shared_wheel_m; w.material_override = tire_mat; w.rotation.z = PI * 0.5; w.position = off; root.add_child(w)
 			car_wheels.append(w)
 
 		var light_r: MeshInstance3D = null
 		var light_b: MeshInstance3D = null
 		if is_police:
-			var st := MeshInstance3D.new(); var stm := BoxMesh.new(); stm.size = Vector3(2.16, 0.18, 4.4)
-			st.mesh = stm; st.material_override = police_stripe; st.position = Vector3(0, 0.68, 0); root.add_child(st)
-			var lm := BoxMesh.new(); lm.size = Vector3(0.56, 0.20, 0.36)
-			light_r = MeshInstance3D.new(); light_r.mesh = lm
-			var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1.0, 0.08, 0.14) * 2.2
-			light_r.material_override = rm; light_r.position = Vector3(-0.40, 1.62, -0.2); root.add_child(light_r)
-			light_b = MeshInstance3D.new(); light_b.mesh = lm
-			var bm_l := StandardMaterial3D.new(); bm_l.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm_l.albedo_color = Color(0.08, 0.52, 1.0) * 2.2
-			light_b.material_override = bm_l; light_b.position = Vector3(0.40, 1.62, -0.2); root.add_child(light_b)
+			var st := MeshInstance3D.new(); st.mesh = shared_stripe_m; st.material_override = police_stripe; st.position = Vector3(0, 0.68, 0); root.add_child(st)
+			light_r = MeshInstance3D.new(); light_r.mesh = shared_lbar_m; light_r.material_override = police_rm; light_r.position = Vector3(-0.40, 1.62, -0.2); root.add_child(light_r)
+			light_b = MeshInstance3D.new(); light_b.mesh = shared_lbar_m; light_b.material_override = police_bm; light_b.position = Vector3(0.40, 1.62, -0.2); root.add_child(light_b)
 
 		var px: float = (-110.0 + float(i * 22)) if along_x else (road + (3.6 if dir > 0.0 else -3.6))
 		var pz: float = (road + (-3.6 if dir > 0.0 else 3.6)) if along_x else (-110.0 + float(i * 22))
@@ -267,10 +271,16 @@ func _process(delta: float) -> void:
 			(p["arm_r"] as Node3D).rotation.x = swing * 0.7
 
 	var blink: bool = int(elapsed * 10.0) % 2 == 0
+	var density: float = clampf(float(GameState.settings.get("traffic_density", 1.0)), 0.0, 1.5)
+	var max_cars: int = int(round(9.0 * minf(density, 1.0)))
+	var cull_sq: float = 14400.0 if int(GameState.settings.get("graphics_quality", 2)) <= 1 else 22500.0
+	var car_idx: int = 0
 	for v in vehicles:
 		var node: Node3D = v["node"]
 		var is_pol: bool = bool(v["is_police"])
-		var should_show: bool = show_traffic or (is_pol and GameState.police_active and GameState.inside_building_id == "")
+		car_idx += 1
+		var allow_by_density: bool = is_pol or (car_idx <= max_cars)
+		var should_show: bool = (show_traffic and allow_by_density) or (is_pol and GameState.police_active and GameState.inside_building_id == "")
 		if not should_show:
 			node.visible = false
 			continue
@@ -303,7 +313,7 @@ func _process(delta: float) -> void:
 			node.rotation.y = 0.0 if float(v["dir"]) > 0.0 else PI
 			if node.position.z > 160.0: node.position.z = -160.0
 			if node.position.z < -160.0: node.position.z = 160.0
-		var near_v: bool = active_pos.distance_squared_to(node.position) < 22500.0
+		var near_v: bool = active_pos.distance_squared_to(node.position) < cull_sq
 		node.visible = near_v
 		if near_v:
 			for w in v["wheels"]:
